@@ -16,7 +16,7 @@ Download the archive for your operating system and extract the entire folder. Py
 
 Start with **Center pulse**. Press Enter in Command or click ↵. Click a pixel and Shift-click others to compare their traces. Click either peak readout to inspect the corresponding time. Play animates the pixel map. **Live** follows arriving samples. **Last command** recalls a short response that has scrolled off screen. The **?** button opens the complete guide and methods in a separate window. A copy is included as guide.html.
 
-The opening example uses an independent cold simulation. The active controller starts at 700 °C with four wires, a 5.8 V supply, interleaving and 21 cells per exposed span. These are simulation parameters. The app only drives a numerical model. It does not qualify a physical device.
+The opening example uses an independent cold simulation. The model starts at 25 °C. The controller defaults to a 700 °C temperature limit, four wires per pixel, a 5.8 V supply, interleaving and 21 cells per exposed span. These are simulation parameters. The app only drives a numerical model. It does not qualify a physical device.
 
 ## Try a local sender
 

@@ -42,7 +42,8 @@ class Engine:
             self.problem = str(exc)
         self.config = cfg
         self.history = History(cfg)
-        self.origin = time.monotonic_ns()
+        # Use the high-resolution timer for sub-millisecond packet timestamps on Windows.
+        self.origin = time.perf_counter_ns()
         self.board = cfg.board()
         self.work = queue.SimpleQueue()
         self.control = queue.SimpleQueue()
@@ -74,7 +75,7 @@ class Engine:
             self.stopping.set()
 
     def elapsed(self):
-        return (time.monotonic_ns() - self.origin) // 1000
+        return (time.perf_counter_ns() - self.origin) // 1000
 
     def _action(self, *args):
         if self.stopping.is_set():
@@ -178,7 +179,7 @@ class Engine:
             if self.elapsed() < self.board_end:
                 raise ValueError("Wait for the current command to finish before changing the model.")
             self.board = cfg.board()
-            self.origin = time.monotonic_ns()
+            self.origin = time.perf_counter_ns()
             self.history = History(cfg)
             self.last_command = None
             self.last_rx = -1.0e12

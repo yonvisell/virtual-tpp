@@ -455,7 +455,7 @@ class Window(W.QMainWindow):
 
     def message(self, txt, seconds=4):
         self.notice = txt
-        self.until = time.monotonic() + seconds
+        self.until = time.perf_counter() + seconds
         self.state.setText(txt)
 
     def freeze(self):
@@ -558,12 +558,12 @@ class Window(W.QMainWindow):
         if self.map_name.currentText() == "Peak temperature":
             self.map_name.setCurrentText("Local wire maximum")
         self.playing = True
-        self.last = time.monotonic()
+        self.last = time.perf_counter()
         self.tick()
 
     def tick(self):
         e = self.engine
-        now = time.monotonic()
+        now = time.perf_counter()
         if self.demo and e.last_command and e.last_command["origin"] == "udp":
             self.hold = None
             self.demo = False
