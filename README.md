@@ -1,0 +1,52 @@
+# Virtual TPP
+
+A desktop simulator for the R2L thermopneumatic pixel array. Send OSC commands over UDP, inspect the thermal response and compare predicted blocked forces. Written in Python with PySide6 and PyQtGraph. A C++ extension implements the electrical and thermal calculations and uses the R2L firmware scheduler.
+
+**[Download Virtual TPP](https://github.com/yonvisell/virtual-tpp/releases/latest)** · [OSC interface](https://github.com/yonvisell/virtual-tpp/blob/main/docs/OSC.md) · [Performance](https://github.com/yonvisell/virtual-tpp/blob/main/docs/Performance.md)
+
+## Open the app
+
+Download the archive for your operating system and extract the entire folder. Python and a compiler are unnecessary for the bundled app. The bundled programs are distributed without a commercial signing certificate or Apple notarization. Use the source installation below if your system restricts unverified applications.
+
+- **macOS** — choose arm64 for Apple silicon or x86_64 for Intel. Open Virtual TPP.app.
+- **Windows** — extract the x86_64 ZIP and open Virtual TPP.exe inside the Virtual TPP folder. Keep the adjacent _internal directory.
+- **Linux** — extract the x86_64 tar.gz on a desktop with Qt system libraries. Open the Virtual TPP executable in its folder. The build uses Ubuntu 22.04.
+
+Start with **Center pulse**. Press Enter in Command or click ↵. Click a pixel and Shift-click others to compare their traces. Click either peak readout to inspect the corresponding time. Play animates the pixel map. **Live** follows arriving samples. **Last command** recalls a short response that has scrolled off screen. The **?** button opens the complete guide and methods in a separate window. A copy is included as guide.html.
+
+The opening example uses an independent cold simulation. The active controller starts at 700 °C with four wires, a 5.8 V supply, interleaving and 21 cells per exposed span. These are simulation parameters. The app only drives a numerical model. It does not qualify a physical device.
+
+## Try a local sender
+
+The receiver listens on 127.0.0.1 port 5054 by default. For the optional Python client use the included client.py with Python 3.11 or later. It needs only the standard library.
+
+```sh
+python client.py 127.0.0.1 --status
+python client.py 127.0.0.1 --level 0.6 --ms 3 --pixels 22
+python client.py 127.0.0.1 --train 10 --ms 2 --duty 0.1 --pixels 22 33 --levels 0.5 0.25
+python client.py 127.0.0.1 --train-status
+```
+
+The local editor and UDP receiver share controller and thermal state. Overlapping drive commands are discarded. Status and configuration remain available. Choose a specific local interface only on a trusted network. The receiver has no authentication. A held view does not suspend reception.
+
+## Build from source
+
+Use 64-bit Python 3.12 and a C++17 compiler (Xcode command line tools, Visual Studio C++ Build Tools or g++). In the source directory create a virtual environment and activate it. On Windows use `.venv\Scripts\activate` for Command Prompt.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+virtual-tpp
+```
+
+For development install with `python -m pip install -e .` instead. Then use `python -m vtpp.app` and `python -m vtpp.client 127.0.0.1 --status`. To build a standalone archive, install the tools in requirements-build.txt in a clean environment, install the project in editable mode, then execute `python build_app.py`. The build starts the packaged application and tests it through localhost.
+
+```sh
+python -m pytest -q
+python -m vtpp.benchmark
+```
+
+R2L controller source revision 4a23a85. The guide describes the four-strand assumptions, nominal assemblies, thermal integration, energy and peak definitions. See NOTICE.md for dependencies.
+
+Yon Visell · UCSB

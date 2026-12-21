@@ -1,0 +1,164 @@
+{
+  "R2L": {
+    "name": "Earlier ported roof",
+    "volume": 15.457328,
+    "area": 10.130361,
+    "note": "Reference"
+  },
+  "A1": {
+    "name": "Electrodes up",
+    "volume": 19.310572,
+    "area": 10.135398,
+    "note": "Model"
+  },
+  "A2": {
+    "name": "Inverted board",
+    "volume": 19.308847,
+    "area": 10.135398,
+    "note": "Model"
+  },
+  "A2M": {
+    "name": "A2 with matched openings",
+    "volume": 20.283906,
+    "area": 10.135398,
+    "note": "Model"
+  },
+  "A3": {
+    "name": "Film on board, face retained",
+    "volume": 10.093776,
+    "area": 5.662655,
+    "note": "Model"
+  },
+  "D": {
+    "name": "Direct hand build",
+    "volume": 9.867971,
+    "area": 5.662655,
+    "note": "Model"
+  },
+  "A3L": {
+    "name": "A3 with film lifting",
+    "volume": 10.093776,
+    "area": 10.135398,
+    "note": "Span limit"
+  },
+  "A2R": {
+    "name": "A2 with FR-4 inside",
+    "volume": 15.382394,
+    "area": 10.135398,
+    "note": "Model"
+  },
+  "A2MR": {
+    "name": "Matched A2 with FR-4",
+    "volume": 16.357452,
+    "area": 10.135398,
+    "note": "Model"
+  },
+  "A2N": {
+    "name": "A2 without inner grid",
+    "volume": 11.328235,
+    "area": 5.662655,
+    "note": "Span limit"
+  },
+  "A2MN": {
+    "name": "Matched A2 without inner grid",
+    "volume": 12.303293,
+    "area": 10.135398,
+    "note": "Span limit"
+  },
+  "A2T": {
+    "name": "Matched A2 with thin face",
+    "volume": 20.283906,
+    "area": 10.135398,
+    "note": "Model"
+  },
+  "G1": {
+    "name": "Exposed film on steel",
+    "volume": 18.912193,
+    "area": 10.135398,
+    "note": "Concept"
+  },
+  "G2": {
+    "name": "Exposed film with wide gasket",
+    "volume": 20.283906,
+    "area": 10.135398,
+    "note": "Concept"
+  },
+  "D0": {
+    "name": "Exposed film, old opening",
+    "volume": 10.093776,
+    "area": 5.662655,
+    "note": "Model"
+  },
+  "D1": {
+    "name": "Direct, intermediate depth",
+    "volume": 8.722064,
+    "area": 5.662655,
+    "note": "Model"
+  },
+  "D2": {
+    "name": "Direct, single thin ply",
+    "volume": 7.194188,
+    "area": 5.662655,
+    "note": "Clearance risk"
+  },
+  "DR": {
+    "name": "Dry film under FR-4",
+    "volume": 8.722064,
+    "area": 10.135398,
+    "note": "If sealed"
+  },
+  "DS": {
+    "name": "Dry film under thin steel",
+    "volume": 8.722064,
+    "area": 10.135398,
+    "note": "If sealed"
+  },
+  "DT": {
+    "name": "Dry film under thick steel",
+    "volume": 8.722064,
+    "area": 10.135398,
+    "note": "If sealed"
+  },
+  "RA": {
+    "name": "Roof with spare gasket A",
+    "volume": 16.601043,
+    "area": 10.130361,
+    "note": "Reference"
+  },
+  "RB": {
+    "name": "Roof with spare gasket B",
+    "volume": 12.678555,
+    "area": 10.130361,
+    "note": "Span limit"
+  },
+  "RBs": {
+    "name": "B with a restrained film",
+    "volume": 12.678555,
+    "area": 5.659431,
+    "note": "Span limit"
+  },
+  "DL": {
+    "name": "D with adhesive set back",
+    "volume": 9.867971,
+    "area": 9.341593,
+    "note": "Full lift assumed"
+  },
+  "DA": {
+    "name": "D with cut adhesive tape",
+    "volume": 11.175794,
+    "area": 9.341593,
+    "note": "Open tape cavity"
+  },
+  "DP": {
+    "name": "D with a silicone spacer",
+    "volume": 13.427118,
+    "area": 9.341593,
+    "note": "Rigid edge assumed"
+  },
+  "DG": {
+    "name": "D with two steel plates",
+    "volume": 19.260008,
+    "area": 9.341593,
+    "note": "Covered diaphragm"
+  }
+}

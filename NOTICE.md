@@ -1,0 +1,7 @@
+# Virtual TPP
+
+Copyright © 2026 Yon Visell, University of California, Santa Barbara.
+
+Scientific simulator for the R2L four-wire thermopneumatic pixel array. This distribution contains the R2L controller headers and standard-library client from revision 4a23a85. The app has no hardware driver. Numerical outputs have not been validated on a physical array.
+
+The source distribution and the build script accompany the release on GitHub. No rights to third-party software are changed. Python, NumPy, Qt for Python (PySide6), Qt, PyQtGraph, pybind11 and the packaging components remain under their respective licenses. Qt and PySide6 are dynamically loaded. Corresponding upstream Qt sources are available at https://download.qt.io/archive/qt/6.9/6.9.3/single/ and PySide sources at https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.9.3-src/. Qt libraries may be replaced with compatible builds, and debugging changes to those libraries is permitted. See the licenses in the distribution.

@@ -1,0 +1,14 @@
+build/
+dist/
+*.egg-info/
+*.so
+*.pyd
+*.py[cod]
+*.spec
+__pycache__/
+.*cache/
+.venv/
+.DS_Store
+captures/
+*.zip
+reports/
