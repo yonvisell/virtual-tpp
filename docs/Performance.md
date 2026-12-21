@@ -13,6 +13,8 @@ The 21-cell model computed 11.4 seconds of array response per wall-clock second.
 | 121 | 2.69 | 29.6 | 8.02 | 4.88 | 100/100 |
 | 161 | 2.09 | 30.1 | 9.89 | 4.86 | 100/100 |
 
+A separate 30 s test at 161 cells completed all 750 commands and answered all 750 queries. The interface updated at 30.08 Hz. The 95th percentile age was 10.89 ms and the maximum was 12.58 ms. [Longer test results](extended.json).
+
 ## Conditions
 
 Apple M2 Pro, macOS, Python 3.12.16, PySide6 Essentials 6.9.3, PyQtGraph 0.14.0, NumPy 2.2.6. Four equal wires per pixel, A2M assembly, 5.8 V, 700 °C limit, interleaved mode. At 25 commands/s each pattern requested all nine pixels in row order for 1.5 ms per pixel at level 0.35. This gives a scheduled duration of 13.5 ms per 40 ms period.

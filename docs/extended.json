@@ -1,0 +1,24 @@
+{
+  "machine": "macOS-26.3.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "seconds": 30.0,
+  "results": [
+    {
+      "cells": 161,
+      "speed": 2.062,
+      "completed": 25,
+      "requests": 25,
+      "sent": 750,
+      "accepted": 750,
+      "completed_live": 750,
+      "busy": 0,
+      "invalid": 0,
+      "replies": 750,
+      "fps": 30.08,
+      "age95_ms": 10.894,
+      "age_max_ms": 12.584,
+      "frame95_ms": 35.896,
+      "status95_ms": 6.009
+    }
+  ]
+}

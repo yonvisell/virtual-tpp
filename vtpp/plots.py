@@ -54,7 +54,11 @@ class Plot(W.QWidget):
             self.axis.setHeight(3)
             self.axis.setStyle(showValues=False)
         else:
-            self.axis.setHeight(38)
+            self.axis.setHeight(21)
+            self.xcaption = label("", "sub")
+            self.xcaption.setFixedHeight(16)
+            self.xcaption.setAlignment(Qt.AlignCenter)
+            col.addWidget(self.xcaption)
         self.curves = []
         self.dots = []
         self.codes = []
@@ -114,7 +118,7 @@ class Plot(W.QWidget):
                 title = "Time from command" if origin else "Elapsed time"
                 caption = f"{title} ({unit})"
                 if getattr(self, "caption", None) != caption:
-                    self.axis.setLabel(caption, color=c["sub"], **{"font-size": "11px"})
+                    self.xcaption.setText(caption)
                     self.caption = caption
             x = (rows[:, 0] - origin) / div
             peak = [20, 300, 300, 80, 16, 160, 16][i]

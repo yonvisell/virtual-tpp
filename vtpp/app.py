@@ -328,6 +328,8 @@ class Window(W.QMainWindow):
             self.bind()
 
     def settings(self):
+        if hasattr(self, "options"):
+            self.options.deleteLater()
         self.options = Settings(self)
         self.options.open()
 
@@ -337,6 +339,7 @@ class Window(W.QMainWindow):
         if self.demo and cfg.mode == "interleave":
             self.hold = demonstration(cfg)
             self.playing = False
+            self.origin = 0
         elif old is not self.engine.history or self.demo:
             self.hold = None
             self.demo = False
@@ -624,6 +627,9 @@ class Window(W.QMainWindow):
                 self.origin,
                 changed,
             )
+        self.rail.caption = (
+            "Example history" if self.demo else "Buffer · " + duration_text(e.config.buffer)
+        )
         self.rail.set_range(
             snap.start if self.hold else e.history.start, snap.end, self.left, right, self.cursor
         )
@@ -703,6 +709,8 @@ class Window(W.QMainWindow):
             info += "   ·   Memory limit reached"
         if lag > 80:
             info += f"   ·   Simulation behind by {lag:.0f} ms"
+        if (cfg.limit, cfg.mode) != (e.config.limit, e.config.mode):
+            info += f"   ·   Next command {e.config.limit:g} °C, {e.config.mode}"
         self.state.setText(info)
         self.state.setToolTip((drive["command"] + "\n" if drive else "") + info)
 
@@ -710,6 +718,8 @@ class Window(W.QMainWindow):
         if not self.freeze():
             return
         self.tick()
+        if hasattr(self, "menu"):
+            self.menu.deleteLater()
         self.menu = W.QMenu(self)
         for title, a, b in [
             ("Visible interval", self.data[0, 0], self.data[-1, 0]),

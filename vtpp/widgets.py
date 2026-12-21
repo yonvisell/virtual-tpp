@@ -289,6 +289,7 @@ class Interval(W.QWidget):
         self.setMinimumWidth(110)
         self.setToolTip("Drag either end to change the visible interval. Drag the middle to move it.")
         self.setMouseTracking(True)
+        self.caption = "Buffer"
         self.limits = (0, 1, 0, 1, 1)
         self.drag = None
 
@@ -321,7 +322,7 @@ class Interval(W.QWidget):
         p.drawText(rect, Qt.AlignLeft, f"{a / 1e6:.3f} s")
         p.drawText(rect, Qt.AlignRight, f"{b / 1e6:.3f} s")
         if self.width() > 225:
-            p.drawText(rect, Qt.AlignHCenter, "Buffer")
+            p.drawText(rect, Qt.AlignHCenter, self.caption)
 
     def mousePressEvent(self, e):
         a, b, l, r, t = self.limits
@@ -329,7 +330,9 @@ class Interval(W.QWidget):
         u = self.scale(l)
         v = self.scale(r)
         part = "pan"
-        if min(abs(x - u), abs(x - v)) <= 6:
+        if v - u < 16 and abs(x - (u + v) / 2) < 1.5:
+            part = "pan"
+        elif min(abs(x - u), abs(x - v)) <= 6:
             part = "start" if abs(x - u) < abs(x - v) else "end"
         elif not u < x < v:
             l = max(a, min(b - (r - l), a + (x - 8) * (b - a) / (self.width() - 16) - (r - l) / 2))

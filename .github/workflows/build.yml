@@ -27,7 +27,9 @@ jobs:
           sudo apt-get install -y libopengl0 libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0
       - run: python -m pip install -r requirements-build.txt
       - run: python -m pip install --no-build-isolation -e .
-      - run: python -m pytest -q
+      - name: Exercise controller, UDP and Qt
+        timeout-minutes: 4
+        run: python -u -X faulthandler -c "import faulthandler,pytest,sys; faulthandler.dump_traceback_later(75,exit=True); sys.exit(pytest.main(['-v','-s']))"
       - run: python build_app.py
       - uses: actions/upload-artifact@v4
         with:

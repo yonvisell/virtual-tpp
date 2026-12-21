@@ -4,6 +4,8 @@ A desktop simulator for the R2L thermopneumatic pixel array. Send OSC commands o
 
 **[Download Virtual TPP](https://github.com/yonvisell/virtual-tpp/releases/latest)** · [OSC interface](https://github.com/yonvisell/virtual-tpp/blob/main/docs/OSC.md) · [Performance](https://github.com/yonvisell/virtual-tpp/blob/main/docs/Performance.md)
 
+![Virtual TPP with the simulated pulse train](https://raw.githubusercontent.com/yonvisell/virtual-tpp/main/docs/Virtual-TPP.png)
+
 ## Open the app
 
 Download the archive for your operating system and extract the entire folder. Python and a compiler are unnecessary for the bundled app. The bundled programs are distributed without a commercial signing certificate or Apple notarization. Use the source installation below if your system restricts unverified applications.
