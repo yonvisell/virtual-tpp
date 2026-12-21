@@ -163,8 +163,28 @@ def test_editor_pause_live_export(ui, tmp_path, monkeypatch):
         click(ui.live_btn)
         assert ui.hold is None
         t = ui.cursor
-        QTest.qWait(85)
-        assert ui.cursor > t
+        # Exercise the normal event dispatcher. QTest.qWait can keep draining
+        # repaints indefinitely on a slow Windows offscreen renderer.
+        loop = C.QEventLoop()
+        deadline = C.QTimer(loop)
+        deadline.setSingleShot(True)
+        deadline.timeout.connect(loop.quit)
+        frames = []
+
+        def observe():
+            if ui.cursor > (frames[-1] if frames else t):
+                frames.append(ui.cursor)
+            if len(frames) == 6:
+                loop.quit()
+
+        ui.timer.timeout.connect(observe)
+        deadline.start(4000)
+        try:
+            loop.exec()
+        finally:
+            deadline.stop()
+            ui.timer.timeout.disconnect(observe)
+        assert len(frames) >= 6 and ui.cursor > t
         click(ui.live_btn)
         assert ui.hold is not None
         click(ui.listen)
