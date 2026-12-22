@@ -21,7 +21,7 @@
         "box": {
           "id": "head",
           "maxclass": "comment",
-          "text": "Virtual TPP     /     Max",
+          "text": "Virtual PulseTile     /     Max",
           "patching_rect": [
             14,
             10,
@@ -136,7 +136,7 @@
         "box": {
           "id": "view",
           "maxclass": "comment",
-          "text": "In Virtual TPP, select Live and set Span to 5 s.",
+          "text": "In Virtual PulseTile, select Live and set Span to 5 s.",
           "patching_rect": [
             14,
             199,

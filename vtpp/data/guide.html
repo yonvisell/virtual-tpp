@@ -1,10 +1,10 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Virtual TPP · Help and methods</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Virtual PulseTile · Help and methods</title>
 <style>body{font:15px/1.56 -apple-system,Segoe UI,sans-serif;max-width:740px;margin:30px auto;padding:16px}
 h1{font-size:26px} h2{font-size:20px;margin-top:28px} h3{font-size:16px;margin-top:18px}
 i,.eq{font-family:Georgia,serif;font-size:16px;font-style:italic} .eq{margin:16px} code{font-size:13px}</style>
-<body><p>Yon Visell · UCSB &nbsp; / &nbsp; Virtual TPP 1.0.2</p>
+<body><p>Yon Visell · UCSB &nbsp; / &nbsp; Virtual PulseTile 1.0.3</p>
 <h1>Thermopneumatic pixel array</h1>
-<p>Virtual TPP simulates how electrical heating changes wire temperature, cavity pressure and force on a restrained diaphragm. The receiver accepts the same OSC drive messages as the R2L controller. The application controls no hardware. Temperatures and forces are predictions. The 700 °C initial software limit is a simulation parameter. Physical settings require separate qualification.</p>
+<p>Virtual PulseTile simulates how electrical heating changes wire temperature, cavity pressure and force on a restrained diaphragm. The receiver accepts the same OSC drive messages as the R2L controller. The application controls no hardware. Temperatures and forces are predictions. The 700 °C initial software limit is a simulation parameter. Physical settings require separate qualification.</p>
 <h2>Check reception</h2>
 <p>A green dot means this window is listening. A red ring means its socket is closed. Only one copy can listen on the same local address and port. If the port is occupied, close the other receiver or enter another port and press Enter. Use the same port at the sender.</p>
 <p>Open Terminal or launch TPP Terminal separately. Its top row gives the UDP destination. Press Enter to send the center pulse already in the input line. Sent means that the operating system accepted the datagram. To verify a reply, enter <code>/tpp/ta/1/status</code>. Up and Down recall commands. The terminal sends the same OSC types as the Python client. It sends each command once.</p>

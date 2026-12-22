@@ -19,7 +19,7 @@ Qt = C.Qt
 
 @pytest.fixture(scope="module")
 def app():
-    q = W.QApplication.instance() or W.QApplication(["Virtual TPP"])
+    q = W.QApplication.instance() or W.QApplication(["Virtual PulseTile"])
     q.setQuitOnLastWindowClosed(False)
     q.setStyle("Fusion")
     yield q

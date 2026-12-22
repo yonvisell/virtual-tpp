@@ -1,4 +1,4 @@
-# Virtual TPP
+# Virtual PulseTile
 
 Yon Visell · University of California, Santa Barbara · 2026.
 

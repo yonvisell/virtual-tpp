@@ -1,6 +1,6 @@
 # Tactile array client interface
 
-Virtual TPP listens for Open Sound Control (OSC) over UDP at 127.0.0.1 port 5054 by default. The virtual board has one positive integer array ID. The examples use array 1.
+Virtual PulseTile listens for Open Sound Control (OSC) over UDP at 127.0.0.1 port 5054 by default. The virtual board has one positive integer array ID. The examples use array 1.
 
 ## Driving
 
@@ -51,7 +51,7 @@ Each value estimates the mean temperature of the wire suspended over that pixel'
 | `/tpp/ta/1/status` | For example, `/tpp/ta/1/status "playing" 1 0 4 5.8 450.0 "interleave"` |
 | `/tpp/ta/1/train/status` | For example, `/tpp/ta/1/train/status 10 10 "complete"` |
 
-Virtual TPP starts in **interleave** mode at 700 °C (the physical controller defaults to 450 °C) and accepts up to nine pixels. The temperature limit ranges from 100 to 750 °C. An invalid argument at a recognized configuration address returns the string `invalid`.
+Virtual PulseTile starts in **interleave** mode at 700 °C (the physical controller defaults to 450 °C) and accepts up to nine pixels. The temperature limit ranges from 100 to 750 °C. An invalid argument at a recognized configuration address returns the string `invalid`.
 
 Synchronous mode schedules up to three pixels together over the same T. The controller checks the requested group before the first powered measurement. If a triple finishes one pixel early, the remaining pair will draw from a less heavily loaded supply. The board checks all three possible pairs in advance. If any exceeds the predicted current limits, it skips the entire pulse without heating. In either mode a limit encountered after heating starts can interrupt delivery.
 
@@ -73,4 +73,4 @@ finally:
 
 The example client uses the Python standard library to send binary OSC. Any OSC sender can drive the array. `command(level, ms, pixels)`, `pattern(ms, levels)` and `train(count, on_ms, duty, levels)` return None after sending. Only `temperatures()`, `set_mode(name)`, `set_limit(degC)`, `status()` and `train_status()` wait for a reply (default timeout 0.5 s). Network or validation errors raise exceptions.
 
-With Virtual TPP open, use `python client.py 127.0.0.1 --status` from the extracted release folder. In a source checkout substitute `python -m vtpp.client`.
+With Virtual PulseTile open, use `python client.py 127.0.0.1 --status` from the extracted release folder. In a source checkout substitute `python -m vtpp.client`.

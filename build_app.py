@@ -24,7 +24,7 @@ from PySide6.QtCore import QRectF
 QSvgRenderer("vtpp/data/device.svg").render(paint, QRectF(12, 77, 488, 358))
 paint.end()
 image.save(str(icon))
-name = "Virtual TPP"
+name = "Virtual PulseTile"
 darwin = sys.platform == "darwin"
 win = sys.platform == "win32"
 args = [
@@ -60,7 +60,7 @@ env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
 subprocess.run([str(exe), "--smoke-test"], env=env, check=True, timeout=80)
 osname = "macOS" if darwin else "Windows" if win else "Linux"
 arch = "arm64" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
-base = f"Virtual-TPP-{osname}-{arch}"
+base = f"Virtual-PulseTile-{osname}-{arch}"
 stage = out / base
 if stage.exists():
     shutil.rmtree(stage)

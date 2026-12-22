@@ -9,7 +9,7 @@ from .widgets import COLORS, Qt, box, button, combo, label, separator
 class Settings(W.QDialog):
     def __init__(self, win):
         super().__init__(win)
-        self.setWindowTitle("Settings   ·   Virtual TPP")
+        self.setWindowTitle("Settings   ·   Virtual PulseTile")
         self.resize(843, 504)
         cfg = win.engine.config
         self.owner = win

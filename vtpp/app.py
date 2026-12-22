@@ -1,4 +1,4 @@
-"""Virtual TPP desktop monitor."""
+"""Virtual PulseTile desktop monitor."""
 
 import argparse
 import dataclasses
@@ -112,7 +112,7 @@ class Window(W.QMainWindow):
 
     def __init__(self, host="127.0.0.1", port=5054, cfg=Config(), demo=True):
         super().__init__()
-        self.setWindowTitle("Virtual TPP 1.0.2")
+        self.setWindowTitle("Virtual PulseTile")
         self.compact = False
         self.terminal = None
         self.quiet = False
@@ -162,14 +162,15 @@ class Window(W.QMainWindow):
         main = W.QWidget()
         self.setCentralWidget(main)
         page = box(main, gap=0)
-        header = box(None, True, gap=8)
+        self.header = header = box(None, True, gap=8)
         header.setContentsMargins(15, 8, 16, 8)
         page.addLayout(header)
         logo = label()
         logo.setPixmap(self.windowIcon().pixmap(43, 34))
         header.addWidget(logo)
         self.logo = logo
-        self.brand = label("Virtual TPP", "brand")
+        self.brand = label("Virtual PulseTile", "brand")
+        self.brand.setSizePolicy(W.QSizePolicy.Minimum, W.QSizePolicy.Preferred)
         header.addWidget(self.brand)
         header.addWidget(
             label("UDP", "strong", "Local listening address and port for binary OSC commands.")
@@ -536,6 +537,7 @@ class Window(W.QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self.header.setSpacing(5 if not self.compact and self.width() < 940 else 8)
         C.QTimer.singleShot(0, self.fit_map)
 
     def fill_example(self, *_):
@@ -831,7 +833,8 @@ class Window(W.QMainWindow):
         if not self.span_edit.hasFocus():
             self.span_edit.setText(self.span_text())
         self.time.setText("" if self.following else time_label(self.cursor - self.zero))
-        self.rx.setText(("● " if e.elapsed() - e.last_rx < 150000 else "○ ") + f"{e.received} received")
+        count = str(e.received) if self.width() < 940 else f"{e.received} received"
+        self.rx.setText(("● " if e.elapsed() - e.last_rx < 150000 else "○ ") + count)
         self.rx.setToolTip(
             f"{e.received} UDP datagrams. {e.invalid} invalid. {e.busy} ignored while busy."
         )
@@ -985,7 +988,7 @@ class Window(W.QMainWindow):
         if self.guide is None:
             self.guide = W.QTextBrowser(self)
             self.guide.setWindowFlags(Qt.Window)
-            self.guide.setWindowTitle("Virtual TPP   ·   Guide and methods")
+            self.guide.setWindowTitle("Virtual PulseTile   ·   Guide and methods")
             self.guide.resize(780, 800)
             self.guide.document().setDocumentMargin(26)
             self.guide.setHtml((DATA / "guide.html").read_text(encoding="utf8"))
@@ -1006,7 +1009,7 @@ class Window(W.QMainWindow):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Virtual TPP")
+    parser = argparse.ArgumentParser(description="Virtual PulseTile")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5054)
     parser.add_argument("--cells", type=int, default=21)
@@ -1014,8 +1017,8 @@ def main():
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--smoke-test", action="store_true")
     args = parser.parse_args()
-    app = W.QApplication.instance() or W.QApplication(["Virtual TPP"])
-    app.setApplicationName("Virtual TPP")
+    app = W.QApplication.instance() or W.QApplication(["Virtual PulseTile"])
+    app.setApplicationName("Virtual PulseTile")
     app.setStyle("Fusion")
     win = Window(
         args.host,

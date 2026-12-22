@@ -1,4 +1,4 @@
-# Virtual TPP performance on Apple M2 Pro
+# Virtual PulseTile performance on Apple M2 Pro
 
 ## Live display in 1.0.1
 
