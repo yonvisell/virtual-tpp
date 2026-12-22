@@ -82,7 +82,7 @@ for pkg in ("numpy", "pyqtgraph", "pillow", "pyinstaller", "pybind11", "colorama
 shutil.move(str(folder), stage / folder.name)
 # A separate lightweight Qt process accepts commands without loading the
 # simulation, binding a receiver, or importing NumPy and PyQtGraph.
-terminal_name = "TPP Terminal"
+terminal_name = "PulseTile Terminal"
 terminal_args = [
     sys.executable,
     "-m",
@@ -112,17 +112,36 @@ terminal_exe = (
     else terminal_folder / (terminal_name + ".exe" if win else terminal_name)
 )
 subprocess.run([str(terminal_exe), "--smoke-test"], env=env, check=True, timeout=60)
-shutil.move(str(terminal_folder), stage / terminal_folder.name)
+
+
+def archive(directory):
+    if darwin:
+        subprocess.run(
+            ["ditto", "-c", "-k", "--keepParent", str(directory), str(directory) + ".zip"],
+            check=True,
+        )
+    else:
+        shutil.make_archive(str(directory), "zip" if win else "gztar", out, directory.name)
+    print("Verified", directory.name)
+
+
+# Use the identical executable for the standalone and combined downloads.
+standalone = out / f"PulseTile-Terminal-{osname}-{arch}"
+if standalone.exists():
+    shutil.rmtree(standalone)
+standalone.mkdir()
+for item in ("NOTICE.md", "OSC.md"):
+    shutil.copy2(stage / item, standalone)
+shutil.copytree(stage / "licenses", standalone / "licenses")
+shutil.move(str(terminal_folder), standalone / terminal_folder.name)
+if darwin:
+    for bundle in (standalone / terminal_folder.name, stage / folder.name):
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(bundle)], check=True)
+archive(standalone)
 if darwin:
     subprocess.run(
-        ["codesign", "--verify", "--deep", "--strict", str(stage / terminal_folder.name)], check=True
+        ["ditto", str(standalone / terminal_folder.name), str(stage / terminal_folder.name)], check=True
     )
-    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(stage / folder.name)], check=True)
-    subprocess.run(
-        ["ditto", "-c", "-k", "--keepParent", str(stage), str(out / (base + ".zip"))], check=True
-    )
-elif win:
-    shutil.make_archive(str(out / base), "zip", out, base)
 else:
-    shutil.make_archive(str(out / base), "gztar", out, base)
-print("Verified", base)
+    shutil.copytree(standalone / terminal_folder.name, stage / terminal_folder.name)
+archive(stage)

@@ -206,6 +206,10 @@ def test_terminal_compact_and_reception(ui):
     terminal = ui.terminal
     assert terminal.isVisible()
     assert int(terminal.port.text()) == ui.engine.address[1]
+    draft = terminal.entry.text()
+    click(terminal.check)
+    wait(lambda: "Reply  ready" in terminal.output.toPlainText())
+    assert not ui.engine.accepted and terminal.entry.text() == draft and not terminal.history
     QTest.keyClick(terminal.entry, Qt.Key_Return)
     wait(
         lambda: (
@@ -217,13 +221,13 @@ def test_terminal_compact_and_reception(ui):
     assert ui.engine.last_command["origin"] == "udp"
     terminal.entry.setText("/tpp/ta/1/status")
     QTest.keyClick(terminal.entry, Qt.Key_Return)
-    wait(lambda: "Reply  ready" in terminal.output.toPlainText())
+    wait(lambda: terminal.output.toPlainText().count("Reply  ready") == 2)
     QTest.keyClick(terminal.entry, Qt.Key_Up)
     assert terminal.entry.text().endswith("/status")
     terminal.entry.setText("/tpp/ta/1 1.0 3.0 99")
     QTest.keyClick(terminal.entry, Qt.Key_Return)
     assert "Not sent" in terminal.output.toPlainText()
-    assert ui.engine.received == 2
+    assert ui.engine.received == 3
     click(ui.recent)
     wait(lambda: ui.hold is not None)
     click(ui.compact_btn)

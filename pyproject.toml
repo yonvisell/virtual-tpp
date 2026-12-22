@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "virtual-tpp"
-version = "1.0.3"
+version = "1.0.4"
 description = "Interactive thermopneumatic pixel simulator and OSC receiver"
 authors = [{name="Yon Visell"}]
 requires-python = ">=3.11"

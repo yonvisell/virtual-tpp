@@ -200,7 +200,7 @@ class Window(W.QMainWindow):
         self.rx = label("", "sub")
         header.addWidget(self.rx)
         self.terminal_btn = button(
-            "Terminal", "Open the OSC terminal to send over UDP", self.open_terminal
+            "Terminal", "Open PulseTile Terminal to check the connection and send commands over UDP", self.open_terminal
         )
         self.compact_btn = button(
             "Array only", "Show the array and UDP controls in a small window", self.toggle_compact

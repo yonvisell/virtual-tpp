@@ -2,12 +2,12 @@
 <style>body{font:15px/1.56 -apple-system,Segoe UI,sans-serif;max-width:740px;margin:30px auto;padding:16px}
 h1{font-size:26px} h2{font-size:20px;margin-top:28px} h3{font-size:16px;margin-top:18px}
 i,.eq{font-family:Georgia,serif;font-size:16px;font-style:italic} .eq{margin:16px} code{font-size:13px}</style>
-<body><p>Yon Visell · UCSB &nbsp; / &nbsp; Virtual PulseTile 1.0.3</p>
+<body><p>Yon Visell · UCSB &nbsp; / &nbsp; Virtual PulseTile 1.0.4</p>
 <h1>Thermopneumatic pixel array</h1>
 <p>Virtual PulseTile simulates how electrical heating changes wire temperature, cavity pressure and force on a restrained diaphragm. The receiver accepts the same OSC drive messages as the R2L controller. The application controls no hardware. Temperatures and forces are predictions. The 700 °C initial software limit is a simulation parameter. Physical settings require separate qualification.</p>
 <h2>Check reception</h2>
 <p>A green dot means this window is listening. A red ring means its socket is closed. Only one copy can listen on the same local address and port. If the port is occupied, close the other receiver or enter another port and press Enter. Use the same port at the sender.</p>
-<p>Open Terminal or launch TPP Terminal separately. Its top row gives the UDP destination. Press Enter to send the center pulse already in the input line. Sent means that the operating system accepted the datagram. To verify a reply, enter <code>/tpp/ta/1/status</code>. Up and Down recall commands. The terminal sends the same OSC types as the Python client. It sends each command once.</p>
+<p>Open <b>PulseTile Terminal</b> and click <b>Check connection</b>. The terminal requests the array status. A reply confirms communication. Press Enter to send the prefilled pulse to pixel 22. Drive commands have no acknowledgment. Use the up and down arrows to recall commands.</p>
 <p>The opening example waits for a drive command. A status query alone leaves the example on screen. Live follows the simulation clock. A snapshot holds the selected data even if more commands arrive. Click Resume live for current data or Last command to inspect the latest recorded pulse. Array only hides the plots. Expand restores them. Reception continues in either view.</p>
 <h2>Inspect a response</h2>
 <p>Click pixel 22, then click Peak temperature and Peak force below the map to move the cursor to each maximum. The wire heats first. Heat continues to enter the gas after current stops, so the gas temperature and blocked force can peak later. At fixed volume both are proportional to the increase in gas internal energy.</p>
