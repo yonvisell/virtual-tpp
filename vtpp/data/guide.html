@@ -2,7 +2,7 @@
 <style>body{font:15px/1.56 -apple-system,Segoe UI,sans-serif;max-width:740px;margin:30px auto;padding:16px}
 h1{font-size:26px} h2{font-size:20px;margin-top:28px} h3{font-size:16px;margin-top:18px}
 i,.eq{font-family:Georgia,serif;font-size:16px;font-style:italic} .eq{margin:16px} code{font-size:13px}</style>
-<body><p>Yon Visell · UCSB &nbsp; / &nbsp; Virtual PulseTile 1.0.4</p>
+<body><p>Yon Visell · UCSB &nbsp; / &nbsp; Virtual PulseTile 1.0.5</p>
 <h1>Thermopneumatic pixel array</h1>
 <p>Virtual PulseTile simulates how electrical heating changes wire temperature, cavity pressure and force on a restrained diaphragm. The receiver accepts the same OSC drive messages as the R2L controller. The application controls no hardware. Temperatures and forces are predictions. The 700 °C initial software limit is a simulation parameter. Physical settings require separate qualification.</p>
 <h2>Check reception</h2>
@@ -18,7 +18,7 @@ i,.eq{font-family:Georgia,serif;font-size:16px;font-style:italic} .eq{margin:16p
 <p>On the main rail drag either handle to change the visible interval, or drag between handles to move it. Fit shows the retained history. Span accepts times such as 200 µs, 12.5 ms, 1. s or 2 min. Plot space beyond available samples stays blank. Input energy starts at zero at the left boundary. The summary below the array integrates to the right boundary.</p>
 <p>Export holds a snapshot. Choose the visible interval or entire buffer. JSON stores the simulation settings, nine-pixel samples, peaks and overlapping commands. Time series CSV uses milliseconds. Power CSV uses microseconds and contains nonzero switching intervals including their start and excluding their end. All times in files refer to the model clock. Selections affect the display only.</p>
 <h2>OSC over UDP</h2>
-<p>Enter the local listening address and port at upper left. Press Enter or Apply. Listening toggles the receiver. The default 127.0.0.1 port 5054 accepts local senders. Select a specific network interface only on a trusted network. There is no sender authentication. Hover over the count for invalid and busy messages. Responses go to the query source. Drive messages have no reply.</p>
+<p>Select <b>API</b> next to <b>Command</b> for all message fields, examples and replies. Enter the local listening address and port at upper left. Press Enter or Apply. Listening toggles the receiver. The default 127.0.0.1 port 5054 accepts local senders. Select a specific network interface only on a trusted network. There is no sender authentication. Hover over the count for invalid and busy messages. Responses go to the query source. Drive messages have no reply.</p>
 <p>Each packet contains one binary Open Sound Control message of at most 256 bytes. The following text forms are also accepted in Command. Replace the array ID 1 with the ID in Settings.</p>
 <p><code>/tpp/ta/1 1.0 3.0 22</code><br>Level, duration in ms per pixel and one or more unique pixel IDs.</p>
 <p><code>/tpp/ta/1/pattern 2.0 21 0.3 22 0.5</code><br>Duration per pixel followed by pixel and level pairs.</p>

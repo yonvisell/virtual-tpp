@@ -1,4 +1,6 @@
-# Tactile array client interface
+# PulseTile OSC interface
+
+[Two-page API guide (PDF)](https://github.com/yonvisell/virtual-tpp/releases/latest/download/PulseTile-API.pdf) · In Virtual PulseTile, click **API** next to **Command** for the same field reference.
 
 Virtual PulseTile listens for Open Sound Control (OSC) over UDP at 127.0.0.1 port 5054 by default. The virtual board has one positive integer array ID. The examples use array 1.
 

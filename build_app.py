@@ -65,7 +65,14 @@ stage = out / base
 if stage.exists():
     shutil.rmtree(stage)
 stage.mkdir()
-for item in ["README.md", "NOTICE.md", "vtpp/client.py", "vtpp/data/guide.html", "docs/OSC.md"]:
+for item in [
+    "README.md",
+    "NOTICE.md",
+    "vtpp/client.py",
+    "vtpp/data/guide.html",
+    "docs/OSC.md",
+    "docs/PulseTile-API.pdf",
+]:
     shutil.copy2(item, stage)
 shutil.copytree("licenses", stage / "licenses")
 from importlib.metadata import distribution
@@ -130,7 +137,7 @@ standalone = out / f"PulseTile-Terminal-{osname}-{arch}"
 if standalone.exists():
     shutil.rmtree(standalone)
 standalone.mkdir()
-for item in ("NOTICE.md", "OSC.md"):
+for item in ("NOTICE.md", "OSC.md", "PulseTile-API.pdf"):
     shutil.copy2(stage / item, standalone)
 shutil.copytree(stage / "licenses", standalone / "licenses")
 shutil.move(str(terminal_folder), standalone / terminal_folder.name)

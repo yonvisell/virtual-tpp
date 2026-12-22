@@ -2,7 +2,7 @@
 
 Virtual PulseTile accepts the same pulse commands as the physical array and predicts each pixel’s temperature and blocked force in real time. PulseTile Terminal is a separate desktop app for testing the connection and sending commands.
 
-**[Download Virtual PulseTile](https://github.com/yonvisell/virtual-tpp/releases/latest)** · [OSC interface](https://github.com/yonvisell/virtual-tpp/blob/main/docs/OSC.md) · [Performance](https://github.com/yonvisell/virtual-tpp/blob/main/docs/Performance.md)
+**[Download Virtual PulseTile](https://github.com/yonvisell/virtual-tpp/releases/latest)** · [API guide (PDF)](https://github.com/yonvisell/virtual-tpp/releases/latest/download/PulseTile-API.pdf) · [OSC interface](https://github.com/yonvisell/virtual-tpp/blob/main/docs/OSC.md) · [Performance](https://github.com/yonvisell/virtual-tpp/blob/main/docs/Performance.md)
 
 ![Virtual PulseTile with the simulated pulse train](https://raw.githubusercontent.com/yonvisell/virtual-tpp/main/docs/Virtual-PulseTile.png)
 
@@ -15,6 +15,8 @@ Extract the archive and open each app from its folder. On macOS, choose arm64 fo
 ## Check the connection
 
 Open both apps. Leave the address and port at `127.0.0.1` and `5054` for a local test. Click **Check connection** in PulseTile Terminal. A reply confirms communication. Press Enter to send the prefilled pulse to pixel 22. In the simulator, **Last command** shows the response.
+
+Click **API** next to **Command** for syntax, field definitions and examples. Each download includes a printable copy in **PulseTile-API.pdf**.
 
 ![PulseTile Terminal](docs/Terminal.png)
 

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><title>PulseTile API</title>
+<style>
+body {font-family: -apple-system, "Segoe UI", sans-serif; font-size:14px; max-width:760px; margin:0;}
+h2 {font-size:21px; margin:0 0 10px;}
+h3 {font-size:16px; margin:16px 0 5px;}
+p {margin:4px 0 6px;}
+code, .syntax {font-family:Menlo,Consolas,monospace; font-size:13px;}
+.syntax {font-weight:bold; color:#154f70; margin:2px 0 6px;}
+td {vertical-align:top; padding:1px 12px 2px 0;}
+td:first-child {white-space:nowrap;}
+hr {border:0; border-top:1px solid #bfccd4; margin:25px 0;}
+@media screen and (min-width:800px) {body {margin:24px auto;}}
+</style></head>
+<body>
+<h2><a name="drive"></a>Interleaved drive commands</h2>
+<p>Enter the examples in <b>Command</b> or <b>PulseTile Terminal</b>. Replace <code>1</code> with your array ID.</p>
+<p>For OSC (Open Sound Control), the simulator listens on <code>127.0.0.1</code> by default. Use <code>192.168.4.1</code> on the board’s Wi-Fi network or its assigned IP address on a shared network. Both use UDP port <code>5054</code>.</p>
+<h3>Single pulse at a common power level</h3>
+<p class="syntax">/tpp/ta/1 &lt;Power&gt; &lt;Tpulse&gt; &lt;IJ&gt; [&lt;IJ&gt; ...]</p>
+<table cellspacing="0">
+<tr><td><b>Power</b></td><td>Mean power requested during the pulse, as a fraction of 4.36 W (0.0 to 1.0).</td></tr>
+<tr><td><b>Tpulse</b></td><td>Pulse duration per pixel in ms (1.0 to 100.0).</td></tr>
+<tr><td><b>IJ</b></td><td>Pixel ID. Row I and column J each run from 1 to 3. Top left is 11 and center is 22.</td></tr>
+</table>
+<p class="example"><code>/tpp/ta/1 1.0 3.0 22</code><br/>A single 3 ms pulse drives pixel 22 at full power.</p>
+<h3>Single pulse with individual power levels</h3>
+<p class="syntax">/tpp/ta/1/pattern &lt;Tpulse&gt; &lt;IJ&gt; &lt;Power&gt; [&lt;IJ&gt; &lt;Power&gt; ...]</p>
+<table cellspacing="0">
+<tr><td><b>Tpulse</b></td><td>Pulse duration per pixel in ms (1.0 to 100.0).</td></tr>
+<tr><td><b>IJ</b></td><td>Pixel ID, given as row and column.</td></tr>
+<tr><td><b>Power</b></td><td>Fraction of full power for the preceding pixel (0.0 to 1.0).</td></tr>
+</table>
+<p class="example"><code>/tpp/ta/1/pattern 2.0 22 0.5 33 0.25</code><br/>Pixel 22 receives 2 ms at 50% power, then pixel 33 receives 2 ms at 25%.</p>
+<h3>Pulse train with fixed power levels</h3>
+<p class="syntax">/tpp/ta/1/train &lt;Np&gt; &lt;Tpulse&gt; &lt;Duty&gt; &lt;IJ&gt; &lt;Power&gt; [&lt;IJ&gt; &lt;Power&gt; ...]</p>
+<table cellspacing="0">
+<tr><td><b>Np</b></td><td>Number of pulses per active pixel (1 to 32).</td></tr>
+<tr><td><b>Tpulse</b></td><td>Pulse duration per pixel in ms (1.0 to 100.0).</td></tr>
+<tr><td><b>Duty</b></td><td>Requested fraction of the period allocated to each pixel (0.05 to 1.0). Duty = Tpulse / period.</td></tr>
+<tr><td><b>IJ</b></td><td>Pixel ID, given as row and column.</td></tr>
+<tr><td><b>Power</b></td><td>Fraction of full power during each pulse for that pixel (0.0 to 1.0).</td></tr>
+</table>
+<p class="example"><code>/tpp/ta/1/train 20 3.0 0.05 22 0.25</code><br/>Pixel 22 receives 20 pulses at <b>25% power</b> and <b>5% duty cycle</b>. Pulse starts are 60 ms apart (3 ms pulse, 57 ms gap).</p>
+<h3>Timing and message format</h3>
+<p>Square brackets indicate optional repeats. List 1 to 9 distinct pixel IDs. The controller drives pixels in the order listed and skips zero power levels. For N active pixels, one sequence takes N × Tpulse.</p>
+<p>The period between pulses on the same pixel is the larger of Tpulse / Duty and N × Tpulse.<br/>Train duration = (Np − 1) × period + N × Tpulse. There is no final gap. The limit is 2 s. The example lasts 1.143 s.</p>
+<p>With Tpulse in ms, the target energy per pulse in mJ is 4.36 × Power × Tpulse. Power is averaged over the pulse. The instantaneous switching power can be higher. Measurement, current, temperature or timing limits can interrupt delivery.</p>
+<p>Encode Np and IJ as OSC int32. Encode Tpulse, Duty and Power as float32. Send one binary message per datagram (256 bytes maximum). Drive commands receive no reply. The receiver discards new drive commands while busy.</p>
+<hr/>
+<h2><a name="config"></a>Configuration and queries</h2>
+<p>The physical PulseTile accepts these additional OSC messages. Virtual PulseTile supports them too. Each reply uses the request address and returns to the sender’s IP address and UDP port. Settings apply to the next drive command. Queries take no arguments.</p>
+<h3>Drive mode</h3>
+<p class="syntax">/tpp/ta/1/config &lt;Mode&gt;</p>
+<p><b>Mode</b> is a string. <code>interleave</code> drives up to nine pixels in sequence (default). <code>synchronous</code> drives up to three together, so a sequence lasts one pulse duration.</p>
+<h3>Wire temperature limit</h3>
+<p class="syntax">/tpp/ta/1/config/limit &lt;Limit&gt;</p>
+<p><b>Limit</b> is a float32 in °C, from 100.0 to 750.0. The board starts at 450 °C and the simulator at 700 °C. Both configuration commands return <code>configured</code> or <code>invalid</code> as a string.</p>
+<h3>Controller status</h3>
+<p class="syntax">/tpp/ta/1/status</p>
+<p>Returns seven fields (OSC <code>,siiiffs</code>), for example <code>ready 1 0 4 5.8 700.0 interleave</code>.</p>
+<table cellspacing="0">
+<tr><td><b>State</b></td><td><code>ready</code>, <code>playing</code> or <code>disabled</code>.</td></tr>
+<tr><td><b>Calibrated, Fault</b></td><td>Two flags. Each is 1 for yes and 0 for no.</td></tr>
+<tr><td><b>Wires, Voltage</b></td><td>Parallel wires per pixel and most recent supply voltage in V.</td></tr>
+<tr><td><b>Limit, Mode</b></td><td>Configured wire temperature limit in °C and drive mode.</td></tr>
+</table>
+<h3>Last pulse train</h3>
+<p class="syntax">/tpp/ta/1/train/status</p>
+<p>Returns <b>Requested</b>, <b>Completed</b> and <b>Result</b> (OSC <code>,iis</code>). The counts are in repetitions. A repetition completes when all active pixels meet their energy targets within controller resolution.</p>
+<p>Result reports <code>idle</code>, <code>playing</code>, <code>complete</code> or the reason delivery stopped. For example, <code>probe_required</code> means a pulse had too little energy for the resistance measurement. A discarded command leaves the last train record intact.</p>
+<h3>Estimated wire temperatures</h3>
+<p class="syntax">/tpp/ta/1/temperature</p>
+<p>Returns nine float32 estimates of mean wire temperature in °C, ordered <code>11 12 13 21 22 23 31 32 33</code>. The board replies only after calibration. The simulator plots peak temperature separately.</p>
+<hr/>
+<h2><a name="usb"></a>Physical controller only</h2>
+<p>The R2L board accepts one line per command over USB serial at 115200 baud. End each line with a newline. During playback the board processes only <code>OFF</code> over USB.</p>
+<table cellspacing="0">
+<tr><td><code>ID</code></td><td>Reports array settings, readiness and network details, including the access-point password.</td></tr>
+<tr><td><code>OFF</code></td><td>Stops drive and disarms the controller.</td></tr>
+<tr><td><code>SETUP &lt;ID&gt; &lt;Wires&gt; 3 3</code></td><td>Sets a positive array ID and 2 to 4 wires per pixel. <b>Erases both calibrations</b> even if settings are unchanged.</td></tr>
+<tr><td><code>LIMIT &lt;Limit&gt;</code></td><td>Disarms the board and sets the wire limit (100 to 750 °C).</td></tr>
+<tr><td><code>CALIBRATE [Temp [R]]</code></td><td>Applies test pulses for electrical calibration. Success enables drive.</td></tr>
+<tr><td><code>THERMAL Temp [R]</code></td><td>Calibrates, heats pixel 22 for thermal characterization and exports the measurements. Ends disarmed.</td></tr>
+<tr><td><code>THERMAL APPLY G Ga Cs</code></td><td>Stores a fit immediately after a complete diagnostic. G and Ga are wire-to-support and support-to-ambient conductances in mW/K. Cs is support heat capacity in µJ/K.</td></tr>
+<tr><td><code>WIFI SSID&lt;TAB&gt;Password</code></td><td>Joins a Wi-Fi network. Separate the network name and password with one literal tab.</td></tr>
+</table>
+<p><b>Temp</b> is ambient temperature (20 to 40 °C, default 25 °C for CALIBRATE). <b>R</b> is the optional wire resistance in ohms at that temperature.</p>
+</body></html>

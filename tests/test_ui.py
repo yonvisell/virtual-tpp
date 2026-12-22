@@ -257,3 +257,30 @@ def test_receiver_collision(ui):
         assert not other.problem.isVisible()
     finally:
         other.close()
+
+
+def test_api_help_preserves_draft_and_live_receiver(ui):
+    ui.resize(834, 625)
+    ui.editor.setPlainText("/tpp/ta/1/train 20 3.0")
+    draft = ui.editor.toPlainText()
+    click(ui.api_btn)
+    wait(lambda: ui.api.isVisible())
+    assert not ui.api.isModal()
+    assert ui.reference.horizontalScrollBar().maximum() == 0
+    bar = ui.reference.verticalScrollBar()
+    drive, config, usb = ui.api.findChildren(W.QPushButton)
+    click(config)
+    wait(lambda: bar.value() > 0)
+    middle = bar.value()
+    click(usb)
+    wait(lambda: bar.value() > middle)
+    click(drive)
+    wait(lambda: bar.value() < middle)
+    assert ui.engine.received == ui.engine.accepted == 0
+    c = client.Client("127.0.0.1", port=ui.engine.address[1], timeout=2)
+    try:
+        assert c.status()["state"] == "ready"
+    finally:
+        c.close()
+    QTest.keyClick(ui.api, Qt.Key_Escape)
+    assert not ui.api.isVisible() and ui.editor.toPlainText() == draft

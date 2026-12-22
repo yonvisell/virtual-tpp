@@ -148,6 +148,7 @@ class Window(W.QMainWindow):
         self.invalid_seen = 0
         self.saving = False
         self.guide = None
+        self.api = None
         self.setup(host, port)
         self.configure_ui()
         self.fill_example()
@@ -230,6 +231,9 @@ class Window(W.QMainWindow):
         self.examples.activated.connect(self.fill_example)
         row.addWidget(self.examples)
         row.addWidget(label("Command", "sub"))
+        self.api_btn = button("API", "Open the PulseTile command and field reference", self.show_api)
+        self.api_btn.setObjectName("api")
+        row.addWidget(self.api_btn)
         self.editor = CommandEdit()
         self.editor.submitted.connect(self.submit)
         self.editor.textChanged.connect(self.draft)
@@ -494,6 +498,8 @@ class Window(W.QMainWindow):
 
     def configure_ui(self):
         apply_style(self, self.colors)
+        if self.api is not None and self.api.isVisible():
+            self.render_api()
         cfg = self.engine.config
         self.map.rows, self.map.cols = cfg.rows, cfg.cols
         self.map.set_colors(self.cmap)
@@ -983,6 +989,53 @@ class Window(W.QMainWindow):
         self.saving = False
         self.save_btn.setEnabled(True)
         self.message(msg, 8)
+
+    def render_api(self):
+        bar = self.reference.verticalScrollBar()
+        scroll = bar.value()
+        html = (DATA / "API.html").read_text(encoding="utf8")
+        self.reference.setHtml(html.replace("#154f70", self.colors["accent"]))
+        bar.setValue(scroll)
+
+    def api_section(self, anchor):
+        self.reference.scrollToAnchor(anchor)
+        bar = self.reference.verticalScrollBar()
+        if bar.value() < bar.maximum():
+            bar.setValue(bar.value() - 18)
+
+    def show_api(self):
+        if self.api is None:
+            self.api = W.QDialog(self, Qt.Window)
+            self.api.setWindowTitle("PulseTile API")
+            self.api.resize(740, 780)
+            layout = box(self.api, gap=0)
+            nav = box(None, True, gap=6)
+            nav.setContentsMargins(18, 10, 18, 10)
+            layout.addLayout(nav)
+            layout.addWidget(separator())
+            self.reference = W.QTextBrowser()
+            self.reference.document().setDocumentMargin(20)
+            self.reference.setAccessibleName("PulseTile API reference")
+            layout.addWidget(self.reference, 1)
+            for title, anchor in (
+                ("Drive commands", "drive"),
+                ("Configuration and queries", "config"),
+                ("USB setup", "usb"),
+            ):
+                jump = button(title, "Jump to " + title)
+                jump.clicked.connect(lambda _, a=anchor: self.api_section(a))
+                nav.addWidget(jump)
+            nav.addStretch()
+        if not self.api.isVisible():
+            self.render_api()
+            self.reference.verticalScrollBar().setValue(0)
+        if self.api.isMinimized():
+            self.api.showNormal()
+        else:
+            self.api.show()
+        self.api.raise_()
+        self.api.activateWindow()
+        self.reference.setFocus()
 
     def help(self):
         if self.guide is None:

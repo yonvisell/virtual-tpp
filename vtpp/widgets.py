@@ -83,6 +83,7 @@ def apply_style(parent, p):
     QPushButton:focus,QComboBox:focus,QLineEdit:focus,QPlainTextEdit:focus,QSpinBox:focus,QDoubleSpinBox:focus {{border-color:{accent};}}
     QPushButton#primary {{background:{fg};color:{bg};font-weight:550;}}
     QPushButton#smallLive:checked,QPushButton#live:checked {{color:{accent};border-color:{accent};font-weight:600;}}
+    QPushButton#api {{font-size:11px;font-weight:600;padding:2px 5px;min-height:16px;color:{accent};}}
     QPushButton#help {{border:1px solid {sub};border-radius:11px;min-width:20px;min-height:20px;max-width:20px;max-height:20px;padding:0;}}
     QPushButton:disabled {{color:{sub};}}
 
