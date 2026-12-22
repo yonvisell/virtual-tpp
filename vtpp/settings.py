@@ -2,7 +2,7 @@ import math
 
 from PySide6 import QtWidgets as W
 
-from .model import ASSEMBLIES, SIGNALS, UNITS, Config, duration, duration_text, number
+from .model import ASSEMBLIES, SIGNALS, UNITS, Config, duration, duration_text, number, readout
 from .widgets import COLORS, Qt, box, button, combo, label, separator
 
 
@@ -172,7 +172,7 @@ class Settings(W.QDialog):
 
     def move_slider(self, t):
         self.buffer.blockSignals(True)
-        self.buffer.setText(duration_text(10 ** (t / 100)))
+        self.buffer.setText(duration_text(float(f"{10 ** (t / 100):.3g}")))
         self.buffer.blockSignals(False)
 
     def describe(self):
@@ -182,7 +182,7 @@ class Settings(W.QDialog):
         a = ASSEMBLIES[self.key]
         self.assembly.setToolTip(a["name"] + " · " + a["note"])
         self.details.setText(
-            f"{a['volume']:.2f} mm³  ·  {a['area']:.2f} mm²\n{2900 / self.cells.value():.1f} µm per cell"
+            f"{readout(a['volume'])} mm³  ·  {readout(a['area'])} mm²\n{readout(2900 / self.cells.value())} µm per cell"
         )
         cfg = self.owner.engine.config
         try:

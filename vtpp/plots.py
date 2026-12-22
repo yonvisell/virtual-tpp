@@ -4,10 +4,20 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
-from .model import IDS, SIGNALS, UNITS
+from .model import IDS, SIGNALS, UNITS, readout
 from .widgets import Qt, Splitter, box, label
 
 pg.setConfigOptions(antialias=False, useOpenGL=False)
+
+
+class TimeAxis(pg.AxisItem):
+    """Keep endpoint labels visible when the grid fills the plot."""
+
+    def boundingRect(self):
+        return super().boundingRect().adjusted(-18, 0, 18, 0)
+
+    def tickStrings(self, values, scale, spacing):
+        return [("0" if abs(v) < 1e-10 * spacing else f"{v * scale:.6g}") for v in values]
 
 
 class Plot(W.QWidget):
@@ -29,7 +39,8 @@ class Plot(W.QWidget):
         self.read.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
         row.addWidget(self.read, 20)
         col.addLayout(row)
-        self.pw = pg.PlotWidget(background=palette["bg"])
+        self.pw = pg.PlotWidget(background=palette["bg"], axisItems={"bottom": TimeAxis("bottom")})
+        self.pw.getPlotItem().layout.setContentsMargins(1, 1, 16, 1)
         col.addWidget(self.pw, 1)
         self.pw.setMinimumSize(80, 45)
         self.pw.setMouseEnabled(False, False)
@@ -45,6 +56,7 @@ class Plot(W.QWidget):
         for a in (self.axis, self.pw.getAxis("left")):
             a.enableAutoSIPrefix(False)
             a.setTickFont(f)
+            a.setCacheMode(W.QGraphicsItem.DeviceCoordinateCache)
             a.setPen(palette["line"])
             a.setTextPen(palette["sub"])
             a.setStyle(tickLength=-3, autoExpandTextSpace=False)
@@ -89,12 +101,14 @@ class Plot(W.QWidget):
             return True
         return False
 
-    def draw(self, rows, chosen, left, right, cursor, values, origin, changed):
+    def draw(self, rows, chosen, left, right, cursor, values, origin, changed, relative, following):
         i = self.i
         c = self.c
         span = right - left
         div = 1e6 if span >= 1e6 else 1 if span < 1000 else 1e3
-        if chosen != self.codes:
+        dense = following and span > 150000
+        if chosen != self.codes or dense != getattr(self, "dense", None):
+            self.dense = dense
             for item in self.curves + self.dots:
                 self.pw.removeItem(item)
             self.curves = []
@@ -103,7 +117,9 @@ class Plot(W.QWidget):
             for j, _ in enumerate(chosen):
                 color = c["pens"][j]
                 curve = self.pw.plot(
-                    pen=pg.mkPen(color, width=1.65), antialias=True, skipFiniteCheck=True
+                    pen=pg.mkPen(color, width=1 if dense else 1.65),
+                    antialias=not dense,
+                    skipFiniteCheck=True,
                 )
                 self.curves.append(curve)
                 dot = pg.ScatterPlotItem(size=7, pen=c["bg"], brush=color)
@@ -115,7 +131,10 @@ class Plot(W.QWidget):
             self.div = div
             if self.last:
                 unit = {1: "µs", 1e3: "ms", 1e6: "s"}[div]
-                title = "Time from command" if origin else "Elapsed time"
+                if relative:
+                    title = "Time relative to now" if following else "Time relative to pause"
+                else:
+                    title = "Time from command" if origin else "Elapsed time"
                 caption = f"{title} ({unit})"
                 if getattr(self, "caption", None) != caption:
                     self.xcaption.setText(caption)
@@ -125,7 +144,7 @@ class Plot(W.QWidget):
             for j, code in enumerate(chosen):
                 y = rows[:, 1 + 7 * IDS.index(code) + i]
                 peak = max(peak, np.max(y) * 1.06)
-                limit = max(1, len(x) // max(1500, self.width() * 3))
+                limit = max(1, len(x) // max(640, self.width()))
                 if limit > 1:
                     # Preserve short spikes and local minima in wide views.
                     z = y[: len(y) // limit * limit].reshape(-1, limit)
@@ -153,11 +172,11 @@ class Plot(W.QWidget):
         for j, code in enumerate(chosen):
             v = values[IDS.index(code), i]
             self.dots[j].setData([(cursor - origin) / div], [v])
-            decimals = 2 if i in (0, 4, 6) else 1
+            decimals = 3 if i == 4 else 2
             prefix = f"{code} &nbsp;" if len(chosen) > 1 else ""
-            parts.append(f'<span style="color:{c["pens"][j]}">{prefix}{v:.{decimals}f}</span>')
+            parts.append(f'<span style="color:{c["pens"][j]}">{prefix}{readout(v, decimals)}</span>')
         self.read.setToolTip(
-            "   ".join(f"{p}   {values[IDS.index(p), i]:.4f} {UNITS[i]}" for p in chosen)
+            "   ".join(f"{p}   {readout(values[IDS.index(p), i], decimals)} {UNITS[i]}" for p in chosen)
         )
         self.read.setText(
             " &nbsp; ".join(parts[: max(1, (self.width() - 190) // 86)])

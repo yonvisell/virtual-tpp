@@ -128,7 +128,7 @@ def export(snapshot, left, right, path, kind):
                             ev = dict(ev, end_us=None, result="in progress", completed=None)
                         events.append(ev)
                 meta = dict(
-                    source="Virtual TPP 1.0.0 · simulation",
+                    source="Virtual TPP 1.0.1 · simulation",
                     controller="4a23a85",
                     settings=asdict(cfg),
                     assembly=ASSEMBLIES[cfg.assembly],

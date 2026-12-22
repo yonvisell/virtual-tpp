@@ -147,3 +147,19 @@ def duration_text(seconds):
     if seconds < 1:
         return number(seconds * 1.0e3) + " ms"
     return number(seconds) + " s"
+
+
+def readout(v, places=2):
+    """Up to three significant digits with a floor for residual model noise."""
+    if abs(v) < 0.5 * 10**-places:
+        return "0"
+    digits = min(places, 2 - math.floor(math.log10(abs(v))))
+    text = f"{round(float(v), digits):.{max(0, digits)}f}"
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def time_label(us):
+    if abs(us) < 0.0005:
+        return "0 s"
+    scale, unit = (1, "µs") if abs(us) < 1000 else (1000, "ms") if abs(us) < 1e6 else (1e6, "s")
+    return f"{readout(us / scale, 3)} {unit}"

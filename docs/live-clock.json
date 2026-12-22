@@ -1,0 +1,41 @@
+{
+  "machine": "macOS-26.3.1-arm64-arm-64bit",
+  "python": "3.12.16",
+  "seconds": 5.0,
+  "results": [
+    {
+      "cells": 21,
+      "speed": 10.094,
+      "completed": 25,
+      "requests": 25,
+      "sent": 125,
+      "accepted": 125,
+      "completed_live": 125,
+      "busy": 0,
+      "invalid": 0,
+      "replies": 125,
+      "fps": 30.26,
+      "age95_ms": 14.033,
+      "age_max_ms": 23.242,
+      "frame95_ms": 36.98,
+      "status95_ms": 1.863
+    },
+    {
+      "cells": 161,
+      "speed": 1.858,
+      "completed": 25,
+      "requests": 25,
+      "sent": 125,
+      "accepted": 125,
+      "completed_live": 125,
+      "busy": 0,
+      "invalid": 0,
+      "replies": 125,
+      "fps": 30.07,
+      "age95_ms": 17.919,
+      "age_max_ms": 53.8,
+      "frame95_ms": 37.47,
+      "status95_ms": 1.438
+    }
+  ]
+}

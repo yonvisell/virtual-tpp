@@ -97,7 +97,7 @@ def test_settings_and_layout(ui):
     QTest.qWait(30)
     s = ui.options
     s.slider.setValue(230)
-    assert float(s.buffer.text().split()[0]) == pytest.approx(199.52623)
+    assert float(s.buffer.text().split()[0]) == pytest.approx(200.0)
     s.buffer.setText("1500. s")
     assert s.slider.maximum() >= 317
     s.buffer.setText("10. s")
@@ -162,6 +162,9 @@ def test_editor_pause_live_export(ui, tmp_path, monkeypatch):
         assert payload["pixels"] == list(IDS) and payload["commands"][-1]["origin"] == "udp"
         click(ui.live_btn)
         assert ui.hold is None
+        assert ui.span == 2e6
+        for track in ui.tracks.tracks:
+            assert track.pw.viewRange()[0] == pytest.approx([-2.0, 0.0])
         t = ui.cursor
         # Exercise the normal event dispatcher. QTest.qWait can keep draining
         # repaints indefinitely on a slow Windows offscreen renderer.
@@ -185,8 +188,11 @@ def test_editor_pause_live_export(ui, tmp_path, monkeypatch):
             deadline.stop()
             ui.timer.timeout.disconnect(observe)
         assert len(frames) >= 6 and ui.cursor > t
+        assert ui.zero == ui.cursor
+        for track in ui.tracks.tracks:
+            assert track.pw.viewRange()[0] == pytest.approx([-2.0, 0.0])
         click(ui.live_btn)
-        assert ui.hold is not None
+        assert ui.hold is not None and ui.zero == ui.hold.end
         click(ui.listen)
         assert ui.engine.address is None
         click(ui.listen)

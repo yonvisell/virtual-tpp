@@ -18,6 +18,12 @@ Start with **Center pulse**. Press Enter in Command or click ↵. Click a pixel 
 
 The opening example uses an independent cold simulation. The model starts at 25 °C. The controller defaults to a 700 °C temperature limit, four wires per pixel, a 5.8 V supply, interleaving and 21 cells per exposed span. These are simulation parameters. The app only drives a numerical model. It does not qualify a physical device.
 
+## Send from Max
+
+Open **Virtual TPP.maxpat** in the Max examples folder. Lock the patch and click either message. The first drives pixel 22 for 3 ms. The second sends 20 pulses spaced 60 ms apart. The [direct patch](examples/Max/Virtual%20TPP.maxpat) uses Max’s built-in `udpsend 127.0.0.1 5054`. The [CNMAT example](examples/Max/Virtual%20TPP%20CNMAT.maxpat) sets OpenSoundControl to single-message mode when it opens. Virtual TPP and the R2L controller expect one typed OSC message per datagram.
+
+**Live** scrolls from −2 s to zero by default. Select **Live** again to hold the display. **Listening** switches UDP reception on or off. The simulation clock and cooling continue in either case. Use **Last command** to see the latest response with its onset at zero. Exports keep the original model times and precision.
+
 ## Try a local sender
 
 The receiver listens on 127.0.0.1 port 5054 by default. For the optional Python client use the included client.py with Python 3.11 or later. It needs only the standard library.

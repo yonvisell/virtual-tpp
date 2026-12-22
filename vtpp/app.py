@@ -13,7 +13,19 @@ from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
 from .history import Snapshot, at, export
-from .model import DATA, EXAMPLES, IDS, MAPS, UNITS, Config, command, duration, duration_text
+from .model import (
+    DATA,
+    EXAMPLES,
+    IDS,
+    MAPS,
+    UNITS,
+    Config,
+    command,
+    duration,
+    duration_text,
+    readout,
+    time_label,
+)
 from .plots import Plots
 from .receiver import Engine, describe
 from .settings import Settings
@@ -110,7 +122,8 @@ class Window(W.QMainWindow):
         self.peak_marker = False
         self.cmap = "Blue"
         self.chosen = [22]
-        self.span = 60000.0
+        self.live_span = 2e6
+        self.span = 60000.0 if demo else self.live_span
         self.cursor = 38400.0
         self.left = 0.0
         self.origin = 0.0
@@ -126,6 +139,7 @@ class Window(W.QMainWindow):
         self.notice = ""
         self.until = 0.0
         self.frames = 0
+        self.invalid_seen = 0
         self.saving = False
         self.guide = None
         self.setup(host, port)
@@ -164,7 +178,9 @@ class Window(W.QMainWindow):
         self.port.setAccessibleName("UDP port")
         self.port.setToolTip("Port 1–65535. Press Enter to listen.")
         self.listen = button(
-            "Listen", "Start or stop the receiver. The command editor stays local.", self.toggle_network
+            "Listen",
+            "Start or stop UDP reception. The simulation continues. Click Live to freeze the display.",
+            self.toggle_network,
         )
         for w in (self.host, label(":", "sub"), self.port, self.listen):
             header.addWidget(w)
@@ -255,7 +271,9 @@ class Window(W.QMainWindow):
         line.setContentsMargins(12, 7, 12, 2)
         page.addLayout(line)
         self.live_btn = button(
-            "Live", "Follow incoming samples. Click again to hold a snapshot.", self.live
+            "Live",
+            "Follow the simulation clock. Click again to freeze the display. UDP reception is independent.",
+            self.live,
         )
         self.live_btn.setCheckable(True)
         self.live_btn.setObjectName("live")
@@ -270,7 +288,7 @@ class Window(W.QMainWindow):
         self.speed.setCurrentIndex(1)
         self.rail = Interval()
         self.rail.changed.connect(self.range_changed)
-        self.span_edit = W.QLineEdit("60. ms")
+        self.span_edit = W.QLineEdit(self.span_text())
         self.span_edit.setFixedWidth(92)
         self.span_edit.setToolTip(
             "Enter a positive span. Bare values are milliseconds. Supports µs, ms, s, min or h."
@@ -369,7 +387,7 @@ class Window(W.QMainWindow):
         self.chosen = [p for p in self.chosen if p // 10 <= cfg.rows and p % 10 <= cfg.cols] or [11]
         custom = (cfg.rows, cfg.cols, cfg.pitch) != (3, 3, 4.2)
         self.layout_note.setText(
-            f"Layout preview  ·  {cfg.pitch:g} mm pitch  ·  3 × 3 model" if custom else ""
+            f"Layout preview  ·  {cfg.pitch:.3g} mm pitch  ·  3 × 3 model" if custom else ""
         )
         self.layout_note.setVisible(custom)
         wrapper = W.QWidget()
@@ -435,6 +453,7 @@ class Window(W.QMainWindow):
             self.notice = ""
             self.until = 0
             self.origin = event["start_us"]
+            self.span = max(60000, event["end_us"] - self.origin + 20000)
         except (ValueError, RuntimeError, OverflowError, UnicodeError) as exc:
             self.message(str(exc), 7)
 
@@ -475,6 +494,7 @@ class Window(W.QMainWindow):
             self.demo = False
             self.hold = None
             self.record = None
+            self.span = self.live_span
             self.origin = 0
             self.playing = False
         self.refresh()
@@ -494,6 +514,7 @@ class Window(W.QMainWindow):
         self.playing = False
         self.demo = False
         self.origin = event["start_us"]
+        self.span = max(60000, event["end_us"] - self.origin + 20000)
         self.left = self.origin
         if snap.end <= event["end_us"] + 20000:
             self.record = event
@@ -501,20 +522,26 @@ class Window(W.QMainWindow):
         else:
             self.hold = snap
             self.record = None
-            self.span = max(self.span, event["end_us"] - self.origin + 20000)
             self.cursor = min(snap.end, event["end_us"] + 8000)
         self.refresh()
 
+    def span_text(self):
+        return duration_text(float(f"{self.span * 1e-6:.3g}"))
+
     def set_span(self):
         try:
+            if not self.span_edit.isModified() and self.span_edit.text() == self.span_text():
+                return
             self.span = duration(self.span_edit.text()) * 1e6
+            if self.hold is None and not self.record:
+                self.live_span = self.span
             if self.hold:
                 self.left = max(
                     self.hold.start, min(self.cursor - self.span * 0.5, self.hold.end - self.span)
                 )
         except ValueError as exc:
             self.message(str(exc))
-        self.span_edit.setText(duration_text(self.span * 0.000001))
+        self.span_edit.setText(self.span_text())
         self.refresh()
 
     def fit_data(self):
@@ -568,6 +595,7 @@ class Window(W.QMainWindow):
             self.hold = None
             self.demo = False
             self.playing = False
+            self.span = self.live_span
             self.origin = 0
         if self.record is not None:
             r = self.record
@@ -606,7 +634,12 @@ class Window(W.QMainWindow):
         right = min(snap.end, self.left + self.span)
         self.cursor = max(self.left, min(self.cursor, right))
         self.shown = snap
-        key = (self.left, right, id(self.tracks), self.span, self.origin)
+        # Keep all sample times absolute. Only the plotting transform moves.
+        self.relative = not self.demo and not self.origin and self.record is None
+        self.following = self.relative and self.hold is None
+        self.zero = snap.end if self.relative else self.origin
+        axis_left = min(self.left, snap.end - self.span) if self.relative else self.left
+        key = (self.left, right, id(self.tracks), self.span, self.zero, self.following)
         changed = self.key != key
         self.key = key
         if changed:
@@ -620,28 +653,34 @@ class Window(W.QMainWindow):
             track.draw(
                 rows,
                 self.chosen,
-                self.left,
-                self.left + self.span,
+                axis_left,
+                axis_left + self.span,
                 self.cursor,
                 values,
-                self.origin,
+                self.zero,
                 changed,
+                self.relative,
+                self.following,
             )
         self.rail.caption = (
             "Example history" if self.demo else "Buffer · " + duration_text(e.config.buffer)
         )
+        self.rail.zero = self.zero
         self.rail.set_range(
             snap.start if self.hold else e.history.start, snap.end, self.left, right, self.cursor
         )
         self.play.setText("Ⅱ" if self.playing else "▶")
         self.live_btn.setChecked(self.hold is None and not self.record)
         if not self.span_edit.hasFocus():
-            self.span_edit.setText(duration_text(self.span * 1e-6))
-        self.time.setText(f"{(self.cursor - self.origin) / 1000:.3f} ms")
+            self.span_edit.setText(self.span_text())
+        self.time.setText("" if self.following else time_label(self.cursor - self.zero))
         self.rx.setText(("● " if e.elapsed() - e.last_rx < 150000 else "○ ") + f"{e.received} received")
         self.rx.setToolTip(
             f"{e.received} UDP datagrams. {e.invalid} invalid. {e.busy} ignored while busy."
         )
+        if e.invalid != self.invalid_seen:
+            self.invalid_seen = e.invalid
+            self.message(e.rejection, 6)
         if e.error:
             self.state.setText(e.error)
         elif now > self.until:
@@ -657,15 +696,18 @@ class Window(W.QMainWindow):
             ix = IDS.index(self.chosen[0])
             self.site.setText("Pixel " + str(self.chosen[0]))
             self.bounds.setText(
-                f"{(rows[0, 0] - self.origin) / 1000:.3f}–{(rows[-1, 0] - self.origin) / 1000:.3f} ms"
+                "Last " + time_label(self.span)
+                if self.following
+                else f"{time_label(rows[0, 0] - self.zero)} to {time_label(rows[-1, 0] - self.zero)}"
             )
             for j, q in enumerate((5, 2)):
                 y = rows[:, 1 + 7 * ix + q]
                 m = y.argmax()
-                self.metrics[j].setText(
-                    f"{y[m]:.1f} {UNITS[q]}  ·  {(rows[m, 0] - self.origin) * 0.001:.3f} ms"
-                )
-            self.metrics[2].setText(f"{rows[-1, 7 + 7 * ix]:.3f} mJ")
+                peak = f"{readout(y[m])} {UNITS[q]}"
+                if not self.following and readout(y[m]) != readout(y.min()):
+                    peak += "  ·  " + time_label(rows[m, 0] - self.zero)
+                self.metrics[j].setText(peak)
+            self.metrics[2].setText(f"{readout(rows[-1, 7 + 7 * ix])} mJ")
             self.legend.setText(
                 " &nbsp; ".join(
                     f'<span style="color:{self.colors["pens"][j]}">━ {p}</span>'
@@ -687,7 +729,7 @@ class Window(W.QMainWindow):
         lag = (e.elapsed() - e.history.end) / 1000
         cfg = self.shown.config
         status = "Example" if self.demo else "Snapshot" if self.hold else "Live"
-        info = f"{status}   ·   {cfg.limit:g} °C limit   ·   " + (
+        info = f"{status}   ·   {readout(cfg.limit)} °C limit   ·   " + (
             "Interleaved" if cfg.mode == "interleave" else "Synchronous"
         )
         drive = next(
@@ -700,7 +742,9 @@ class Window(W.QMainWindow):
         )
         if drive and drive["end_us"] <= self.shown.end and drive["result"] != "complete":
             reason = drive["result"].replace("_", " ").capitalize()
-            info += f"   ·   {reason} at {(drive['end_us'] - self.origin) * 0.001:.3f} ms"
+            info += "   ·   " + reason
+            if not self.following:
+                info += " at " + time_label(drive["end_us"] - self.zero)
             if drive["requested"] > 1:
                 info += f"   ·   {drive['completed']} of {drive['requested']} repetitions completed"
         if not e.address:
@@ -710,7 +754,7 @@ class Window(W.QMainWindow):
         if lag > 80:
             info += f"   ·   Simulation behind by {lag:.0f} ms"
         if (cfg.limit, cfg.mode) != (e.config.limit, e.config.mode):
-            info += f"   ·   Next command {e.config.limit:g} °C, {e.config.mode}"
+            info += f"   ·   Next command {readout(e.config.limit)} °C, {e.config.mode}"
         self.state.setText(info)
         self.state.setToolTip((drive["command"] + "\n" if drive else "") + info)
 

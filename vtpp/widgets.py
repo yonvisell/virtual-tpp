@@ -7,7 +7,7 @@ from PySide6 import QtCore as C
 from PySide6 import QtGui as G
 from PySide6 import QtWidgets as W
 
-from .model import IDS, MAPS, UNITS
+from .model import IDS, MAPS, UNITS, readout, time_label
 
 Qt = C.Qt
 COLORS = {
@@ -205,7 +205,7 @@ class ArrayMap(W.QWidget):
         self.setCursor(Qt.PointingHandCursor if code else Qt.ArrowCursor)
         if code:
             unit = UNITS[MAPS[self.selected_name]]
-            msg = f"Pixel {code}   ·   {self.selected_name}   {self.values[IDS.index(code)]:.3f} {unit}\nShift-click adds or removes a pixel."
+            msg = f"Pixel {code}   ·   {self.selected_name}   {readout(self.values[IDS.index(code)])} {unit}\nShift-click adds or removes a pixel."
             self.setToolTip(msg)
         else:
             self.setToolTip("")
@@ -254,7 +254,7 @@ class ArrayMap(W.QWidget):
                 p.drawText(r.adjusted(5, 4, 0, 0), Qt.AlignLeft | Qt.AlignTop, str(code))
                 p.setOpacity(1)
             if self.show_values and r.width() > 36:
-                txt = f"{v:.1f}" if abs(v) < 1000 else f"{v:.3g}"
+                txt = readout(v, 3 if MAPS[self.selected_name] == 4 else 2)
                 f.setPixelSize(max(9, min(28, int(r.width() * 1.46 / max(len(txt), 5)))))
                 f.setWeight(G.QFont.Medium)
                 p.setFont(f)
@@ -289,6 +289,7 @@ class Interval(W.QWidget):
         self.setMinimumWidth(110)
         self.setToolTip("Drag either end to change the visible interval. Drag the middle to move it.")
         self.setMouseTracking(True)
+        self.zero = 0
         self.caption = "Buffer"
         self.limits = (0, 1, 0, 1, 1)
         self.drag = None
@@ -319,8 +320,8 @@ class Interval(W.QWidget):
         f.setPixelSize(11)
         p.setFont(f)
         rect = C.QRect(6, 24, self.width() - 12, 17)
-        p.drawText(rect, Qt.AlignLeft, f"{a / 1e6:.3f} s")
-        p.drawText(rect, Qt.AlignRight, f"{b / 1e6:.3f} s")
+        p.drawText(rect, Qt.AlignLeft, time_label(a - self.zero))
+        p.drawText(rect, Qt.AlignRight, time_label(b - self.zero))
         if self.width() > 225:
             p.drawText(rect, Qt.AlignHCenter, self.caption)
 

@@ -54,6 +54,7 @@ class Engine:
         self.last_command = None
         self.last_reply = ""
         self.error = ""
+        self.rejection = ""
         self.max_lag = 0
         self.solver = threading.Thread(
             target=self._safe, args=(self._integrate,), name="Axial wire model", daemon=True
@@ -150,6 +151,11 @@ class Engine:
         elif result == "busy":
             self.busy += 1
         elif result != "query":
+            self.rejection = (
+                "OSC bundle rejected. Send one message per packet. In Max, connect directly to udpsend."
+                if data.startswith(b"#bundle\0")
+                else "Command rejected. Check the OSC address, argument types and limits."
+            )
             self.invalid += 1
         if event is not None:
             self.work.put((now, edges, [event], self.config))

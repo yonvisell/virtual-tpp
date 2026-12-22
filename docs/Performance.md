@@ -1,5 +1,11 @@
 # Virtual TPP performance on Apple M2 Pro
 
+## Live display in 1.0.1
+
+The two-second scrolling window refreshed at 30.3 Hz with 21 cells and 30.1 Hz with 161 cells. In two five-second tests the simulator completed all 250 commands and answered all 250 status queries. The 95th percentile sample ages were 14.0 and 17.9 ms respectively. The original app was also displaying a separate five-second live window on the same machine. [Measurements](live-clock.json) used the nine-pixel workload below with `--cells 21 161 --seconds 5`.
+
+## Original 1.0.0 measurements with a 60 ms live window
+
 The 21-cell model computed 11.4 seconds of array response per wall-clock second. All tested meshes maintained real time during the localhost test, including 161 cells per pixel. The display refreshed approximately 30 times per second. These are measurements of the simulator on one computer.
 
 | Cells per span | Computation × real time | GUI updates/s | 95th percentile sample age, ms | 95th percentile status reply, ms | Commands completed |
