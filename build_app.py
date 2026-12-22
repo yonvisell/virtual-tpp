@@ -68,7 +68,6 @@ stage.mkdir()
 for item in ["README.md", "NOTICE.md", "vtpp/client.py", "vtpp/data/guide.html", "docs/OSC.md"]:
     shutil.copy2(item, stage)
 shutil.copytree("licenses", stage / "licenses")
-shutil.copytree("examples/Max", stage / "examples" / "Max")
 from importlib.metadata import distribution
 
 for pkg in ("numpy", "pyqtgraph", "pillow", "pyinstaller", "pybind11", "colorama", "packaging"):

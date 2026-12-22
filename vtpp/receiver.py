@@ -160,7 +160,7 @@ class Engine:
             self.busy += 1
         elif result != "query":
             self.rejection = (
-                "OSC bundle rejected. Send one message per packet. In Max, connect directly to udpsend."
+                "OSC bundle rejected. Send one message per packet."
                 if data.startswith(b"#bundle\0")
                 else "Command rejected. Check the OSC address, argument types and limits."
             )

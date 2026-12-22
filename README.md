@@ -14,10 +14,6 @@ Download the archive for your operating system and extract the entire folder. Py
 - **Windows** — extract the x86_64 ZIP and open Virtual PulseTile.exe inside the Virtual PulseTile folder. Keep the adjacent _internal directory.
 - **Linux** — extract the x86_64 tar.gz on a desktop with Qt system libraries. Open the Virtual PulseTile executable in its folder. The build uses Ubuntu 22.04.
 
-Start with **Center pulse**. Press Enter in Command or click ↵. Click a pixel and Shift-click others to compare their traces. Click either peak readout to inspect the corresponding time. Play animates the pixel map. **Live** follows arriving samples. **Last command** recalls a short response that has scrolled off screen. The **?** button opens the complete guide and methods in a separate window. A copy is included as guide.html.
-
-The opening example uses an independent cold simulation. The model starts at 25 °C. The controller defaults to a 700 °C temperature limit, four wires per pixel, a 5.8 V supply, interleaving and 21 cells per exposed span. These are simulation parameters. The app only drives a numerical model. It does not qualify a physical device.
-
 ## Confirm reception with TPP Terminal
 
 1. Open Virtual PulseTile and check for the green **Listening** dot. Only one receiver can use the same local address and port. A red ring indicates a closed socket.
@@ -26,25 +22,6 @@ The opening example uses an independent cold simulation. The model starts at 25 
 4. Enter `/tpp/ta/1/status` in the terminal. A reply confirms that a controller answered. Drive commands have no acknowledgement. Use ↑ and ↓ to recall commands.
 
 ![TPP Terminal](docs/Terminal.png) ![Compact view](docs/Array.png)
-
-## Send from Max
-
-Open **Virtual PulseTile.maxpat** in the Max examples folder. Lock the patch and click either message. The first drives pixel 22 for 3 ms. The second sends 20 pulses spaced 60 ms apart. The [direct patch](examples/Max/Virtual%20PulseTile.maxpat) uses Max’s built-in `udpsend 127.0.0.1 5054`. The [CNMAT example](examples/Max/Virtual%20PulseTile%20CNMAT.maxpat) sets OpenSoundControl to single-message mode when it opens. Virtual PulseTile and the R2L controller expect one typed OSC message per datagram.
-
-**Live** scrolls from −2 s to zero by default. Select **Live** again to hold the display. **Listening** switches UDP reception on or off. The simulation clock and cooling continue in either case. Use **Last command** to see the latest response with its onset at zero. Exports keep the original model times and precision.
-
-## Try a local sender
-
-The receiver listens on 127.0.0.1 port 5054 by default. For the optional Python client use the included client.py with Python 3.11 or later. It needs only the standard library.
-
-```sh
-python client.py 127.0.0.1 --status
-python client.py 127.0.0.1 --level 0.6 --ms 3 --pixels 22
-python client.py 127.0.0.1 --train 10 --ms 2 --duty 0.1 --pixels 22 33 --levels 0.5 0.25
-python client.py 127.0.0.1 --train-status
-```
-
-The local editor and UDP receiver share controller and thermal state. Overlapping drive commands are discarded. Status and configuration remain available. Choose a specific local interface only on a trusted network. The receiver has no authentication. A held view does not suspend reception.
 
 ## Build from source
 
