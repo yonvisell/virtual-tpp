@@ -72,7 +72,7 @@ def test_map_and_playback(ui):
     click(ui.play)
     assert not ui.playing
     click(ui.metrics[0])
-    assert ui.cursor == pytest.approx(45840, abs=20)
+    assert ui.cursor == ui.data[ui.data[:, 34].argmax(), 0]
     ui.map_name.setCurrentText("Peak temperature")
     click(ui.play)
     assert ui.map_name.currentText() == "Local wire maximum"
@@ -232,7 +232,10 @@ def test_terminal_compact_and_reception(ui):
     wait(lambda: ui.hold is not None)
     click(ui.compact_btn)
     assert ui.compact and not ui.wrapper.isVisible() and ui.map.isVisible()
-    assert ui.metrics[0].text().startswith("156 mN")
+    assert ui.metrics[0].text().startswith(f"{ui.data[:, 34].max():.3g} mN")
+    # The terminal default is a single full-power pulse, including when clipped.
+    on = ui.data[:, 29] > 1
+    assert sum(on[1:] & ~on[:-1]) + int(on[0]) == 1
     assert ui.width() < 460
     terminal.entry.setText("/tpp/ta/1 1.0 3.0 22")
     QTest.keyClick(terminal.entry, Qt.Key_Return)

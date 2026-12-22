@@ -167,7 +167,8 @@ struct Plant {
   Reading fire(Pins pins, unsigned us, int site, uint64_t deadline,
                uint64_t startBy = UINT64_MAX, unsigned minimum = MinSlot) {
     Reading r;
-    waitUntil(time + 18 + (site >= 0 && us < 80 ? 14 : 0));
+    if (minimum)
+      waitUntil(time + 18 + (site >= 0 && us < 80 ? 14 : 0));
     if (time >= startBy) {
       r.expired = r.stale = true;
       return r;
@@ -195,7 +196,7 @@ struct Plant {
     r.end = time;
     r.ok = true;
     constexpr double dv = 7.5 / 4096, di = 12.5 / 4096;
-    if (site >= 0 || us >= 64)
+    if (site >= 0 || us >= CompactProbeUs)
       r.i = float(std::nearbyint(sample.bus / di) * di);
     if (site >= 0) {
       int j = edge(site);
@@ -203,12 +204,25 @@ struct Plant {
       r.v = float(upper - std::nearbyint(sample.volts[j - 1] / dv) * dv);
       r.i = float(r.i - (10 - j) * upper / 30000);
     }
-    waitUntil(time + 8);
+    if (minimum)
+      waitUntil(time + 8);
     return r;
   }
 };
 
 struct Board : Plant {
+  Reading emit(Pins p, unsigned us, int site) {
+    return fire(p, us, site, UINT64_MAX, UINT64_MAX, 0);
+  }
+  Reading sample(Pins p, unsigned us, int site) {
+    Plant preview;
+    preview.wire = wire;
+    preview.support = support;
+    return preview.fire(p, us, site, UINT64_MAX, UINT64_MAX, 0);
+  }
+  Reading play(Pins p, Pulse &wave, Feedback &fb) {
+    return replay(*this, p, wave, fb);
+  }
   Server server;
   State state;
   struct Checkpoint {
@@ -280,7 +294,7 @@ struct Board : Plant {
       checkpoint();
       out.drove = true;
       code = r.train ? runTrain(state, *this, r, server.progress)
-                     : runPass(state, *this, r, at);
+                     : runPass(state, *this, r);
       out.result = outcomeName(code);
       if (r.train)
         server.progress.result = outcomeName(code);
@@ -300,6 +314,25 @@ struct Board : Plant {
         --it;
       snapshot = it->state;
       server.progress = it->progress;
+      // A query mid-pulse must include the ON time already delivered,
+      // without leaking a future temperature or a future train count.
+      if (r.op == Operation::TemperatureQuery) {
+        for (const auto &edge : edges) {
+          if (edge.end <= it->at)
+            continue;
+          if (edge.start >= at)
+            break;
+          for (int k = 0; k < 9; ++k) {
+            if (!edge.power[k])
+              continue;
+            auto &c = snapshot.cell[k];
+            advance(c, snapshot.cal.ambient, uint64_t(edge.start), 0,
+                    snapshot.tuning, snapshot.wires);
+            heat(c, snapshot, std::min(at, uint64_t(edge.end)),
+                 float(edge.power[k]));
+          }
+        }
+      }
     }
     time = at;
     bool ignored = false;

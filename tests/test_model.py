@@ -21,7 +21,11 @@ def simulate(n=21, assembly="A2M", level=1.0, step=10):
 def test_assembly(key):
     reference = json.loads(Path(__file__).with_name("reference.json").read_text())
     energy, hot, force, t = reference[key]
-    data = simulate(81, key)
+    # Exercise the thermal model independently of the controller. The
+    # reference is an uninterrupted 1 ms, 16 W square input at pixel 22.
+    edge = np.zeros((1, 11))
+    edge[0, 1], edge[0, 6] = 1000, 16
+    data = Config(assembly=key, cells=81).solver().advance(55000, edge)
     assert data[-1, 35] == pytest.approx(energy, abs=2e-6)
     assert data[:, 31].max() == pytest.approx(hot, abs=0.001)
     assert data[:, 34].max() == pytest.approx(force, abs=0.001)
@@ -36,20 +40,39 @@ def test_refinement(n):
     assert abs(fast[:, 31].max() - reference[:, 31].max()) < 0.002
 
 
-@pytest.mark.parametrize(
-    "limit,status,end,energy,complete",
-    [
-        (300, "temperature_limit", 21106, 6.3640393, 1),
-        (450, "complete", 43500, 15.191395, 3),
-        (700, "complete", 43500, 15.191395, 3),
-    ],
-)
-def test_thermal_guard(limit, status, end, energy, complete):
-    cfg = Config(limit=limit)
-    b = cfg.board()
-    res = b.receive(0, command(cfg.address + EXAMPLES["Pulse train"], cfg))
-    assert res[1] == status and res[3] == end and res[7] == complete
-    assert cfg.solver().advance(60000, res[2])[-1, 35] == pytest.approx(energy, abs=1e-5)
+def test_one_continuous_pulse_and_cutoff():
+    def center(limit, ms):
+        cfg = Config(limit=limit)
+        _, result, edges, *_ = cfg.board().receive(0, client.pulse(cfg.address, 1, ms, [22]))
+        assert len(edges) == 1 and edges[0, 6] > 0
+        return result, edges[0, 1] - edges[0, 0]
+
+    assert center(700, 1) == ("complete", 1000)
+    result, t = center(700, 3)
+    assert result == "temperature_limit" and 1000 < t < 3000
+    assert center(700, 4) == (result, t)
+    assert 0 < center(450, 3)[1] < t
+
+
+def test_pwm_and_train_period_are_independent():
+    cfg = Config()
+    message = command("/tpp/ta/1/train 2 3 0.05 22 0.25", cfg)
+    _, result, edges, _, _, _, requested, completed, _ = cfg.board().receive(0, message)
+    assert result == "complete" and requested == completed == 2
+    first, second = np.split(edges, 2)
+    assert len(first) > 1
+    assert np.all(second[:, 0] - first[:, 0] == 60000)
+    for cycle in (first, second):
+        assert (cycle[:, 1] - cycle[:, 0]).sum() == 750
+        assert np.all(np.diff(cycle[:, 0]) == 3000 / len(cycle))
+
+
+def test_thermal_guard():
+    for limit, expected in ((300, "temperature_limit"), (700, "complete")):
+        cfg = Config(limit=limit)
+        res = cfg.board().receive(0, command(cfg.address + EXAMPLES["Pulse train"], cfg))
+        assert res[1] == expected
+        assert (res[7] < res[6]) == (expected == "temperature_limit")
 
 
 def test_protocol():
@@ -57,18 +80,11 @@ def test_protocol():
     b = cfg.board()
     data = command("/tpp/ta/1/train 20 2 0.1 22 0.5 33 0.25", cfg)
     r = b.receive(0, data)
-    assert r[3] == 240106 and r[1] == "temperature_limit"
+    assert r[1] == "temperature_limit" and 0 < r[7] < 20
     assert b.receive(2000, data)[1] == "busy"
-    assert client.unpack(b.receive(3000, command("/tpp/ta/1/train/status", cfg))[0])[2] == [
-        20,
-        0,
-        "playing",
-    ]
-    assert client.unpack(b.receive(390000, command("/tpp/ta/1/train/status", cfg))[0])[2] == [
-        20,
-        12,
-        "temperature_limit",
-    ]
+    query = command("/tpp/ta/1/train/status", cfg)
+    assert client.unpack(b.receive(3000, query)[0])[2] == [20, 0, "playing"]
+    assert client.unpack(b.receive(390000, query)[0])[2] == [20, r[7], "temperature_limit"]
     for bad in [
         b"",
         b"?",

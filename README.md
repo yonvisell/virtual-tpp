@@ -6,6 +6,12 @@ Virtual PulseTile accepts the same pulse commands as the physical array and pred
 
 ![Virtual PulseTile with the simulated pulse train](https://raw.githubusercontent.com/yonvisell/virtual-tpp/main/docs/Virtual-PulseTile.png)
 
+## Pulse timing
+
+`/tpp/ta/1 1.0 3.0 22` requests one continuous full-power pulse on the center pixel for up to 3 ms. The temperature controller can shorten it. Fractional power uses pulse-width modulation within the pulse. A train’s duty cycle sets the time between pulse starts.
+
+Version 1.0.5 changes the power scale. A given command can deliver more energy than in earlier versions. The simulator models the revised R2L controller. Check the firmware version before comparing with a physical array.
+
 ## Desktop apps
 
 The full download includes **Virtual PulseTile** and **PulseTile Terminal**. Choose the terminal-only download if you already have a simulator or controller. Both apps run locally without an account or a separate Python installation.
@@ -38,6 +44,6 @@ python -m pytest -q
 python -m vtpp.benchmark
 ```
 
-R2L controller source revision 4a23a85. The guide describes the four-strand assumptions, nominal assemblies, thermal integration, energy and peak definitions. See NOTICE.md for dependencies.
+R2L controller source revision c1b06b2. The guide describes the four-strand assumptions, nominal assemblies, thermal integration, energy and peak definitions. See NOTICE.md for dependencies.
 
 Yon Visell · UCSB

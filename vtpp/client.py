@@ -6,7 +6,6 @@ import math
 import socket
 import struct
 
-FULL_SCALE_W = 4.36
 MODES = ("synchronous", "interleave")
 
 

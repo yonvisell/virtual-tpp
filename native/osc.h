@@ -91,6 +91,12 @@ inline Outcome parseMessage(Cursor c,const char* addr,Request& req){
         req.levels[site]=l;
         if(l>0){req.order[req.count++]=site;req.active|=bit;}
     }
+    // The board has one RUN signal. Distinct simultaneous PWM fractions
+    // cannot share that signal. A pattern may still set each level separately
+    // in the default interleaved mode.
+    if(req.mode==Synchronous)
+        for(unsigned n=1;n<req.count;n++)
+            if(req.levels[req.order[n]]!=req.levels[req.order[0]])return Bad;
     if(req.train){
         const unsigned passUs=req.spanUs*(req.mode==Interleave?req.count:1);
         req.periodUs=std::max(req.periodUs,passUs);
@@ -113,14 +119,15 @@ struct TrainProgress {
     int requested=0,completed=0;
     const char* result="idle";
 };
-template<class Hardware> Outcome runPass(State& st,Hardware& hw,const Request& r,uint64_t start){
-    PulsePlan plan;
-    auto code=plan.prepare(st,r.active,r.spanUs,r.levels,r.pulses>1,hw.voltage(),hw.now());
-    if(code!=Done)return code;
-    if(st.mode==Synchronous)return runPulse(st,hw,r.active,r.spanUs,plan,start);
-    // Keep the packet order across repetitions. Each nonzero pixel owns T.
-    for(unsigned n=0;n<r.count;n++){
-        code=runPulse(st,hw,1U<<r.order[n],r.spanUs,plan,hw.now());
+template<class Hardware> Outcome runPass(State& st,Hardware& hw,const Request& r){
+    if(!r.count)return Idle;
+    if(!st.calibrated)return MissingCal;
+    if(!st.armed||!st.initialized||st.fault)return Unarmed;
+    if(st.mode==Synchronous)
+        return runPulse(st,hw,r.active,r.spanUs,r.levels);
+    // Each active pixel owns the requested duration, in packet order.
+    for(unsigned k=0;k<r.count;k++){
+        auto code=runPulse(st,hw,1U<<r.order[k],r.spanUs,r.levels);
         if(code!=Done)return code;
     }
     return Done;
@@ -137,7 +144,7 @@ template<class Hardware> Outcome runTrain(State& st,Hardware& hw,const Request& 
                 return status==Done?Sensor:status;
             }
         }
-        auto code=runPass(st,hw,r,onset);
+        auto code=runPass(st,hw,r);
         if(code!=Done)return code;
         progress.completed++;
     }
@@ -194,7 +201,7 @@ struct Server {
             return 0;
         }
         if(r.train)progress.result=outcomeName(runTrain(st,hw,r,progress));
-        else runPass(st,hw,r,hw.now());
+        else runPass(st,hw,r);
         return 0;
     }
 };

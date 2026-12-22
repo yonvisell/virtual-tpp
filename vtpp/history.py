@@ -129,7 +129,7 @@ def export(snapshot, left, right, path, kind):
                         events.append(ev)
                 meta = dict(
                     source="Virtual PulseTile 1.0.5 · simulation",
-                    controller="4a23a85",
+                    controller="c1b06b2",
                     settings=asdict(cfg),
                     assembly=ASSEMBLIES[cfg.assembly],
                     rail_V=5.8,

@@ -36,11 +36,11 @@ class Settings(W.QDialog):
             return x
 
         self.limit = add(
-            "Temperature limit (°C)",
+            "Temperature target (°C)",
             1,
             0,
             W.QLineEdit(number(cfg.limit)),
-            "Controller temperature limit, 100–750 °C. Applies to the next accepted command.",
+            "Target for the controller’s estimated mean wire temperature (100–750 °C). Applies to the next command.",
         )
         self.limit.setObjectName("temperature")
         self.mode = add(
@@ -48,7 +48,7 @@ class Settings(W.QDialog):
             2,
             0,
             combo(["Interleaved", "Synchronous"], ""),
-            "Interleaving gives each pixel the stated duration. Synchronous drive accepts up to three pixels.",
+            "Interleaving gives each pixel the stated duration. Synchronous drive accepts up to three pixels at the same level.",
         )
         self.mode.setCurrentIndex(int(cfg.mode == "synchronous"))
         self.unit = add("Array ID", 3, 0, integer(cfg.unit, 1, 2147483647), "OSC address /tpp/ta/<ID>.")

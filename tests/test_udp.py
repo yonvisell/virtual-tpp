@@ -18,7 +18,7 @@ def test_loopback():
             c.set_limit(900)
         assert c._query("/config/limit", "f", 900.0, reply_tags="s") == ["invalid"]
         assert c.status()["limit_C"] == 580.25
-        c.train(25, 2, 0.1, {22: 0.2, 33: 0.2})
+        c.train(25, 2, 0.1, {22: 0.05, 33: 0.05})
         time.sleep(0.02)
         assert c.status()["state"] == "playing"
         assert c.train_status()["result"] == "playing"

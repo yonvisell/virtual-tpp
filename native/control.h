@@ -8,8 +8,8 @@
 
 namespace tpp {
 constexpr float R20=2.8935470f, C20=25.137826f, Free=2.9f/4.2f;
-constexpr float Pmax=16.f, FullScaleW=4.36f, ErrorQ=.008f, WindowK=65.f, MarginK=25.f, BlindLimitUJ=3000.f;
-constexpr int ProbeUs=80, CompactProbeUs=40, ColdProbeUs=96, MinSlot=8, MaxSlot=256;
+constexpr float ErrorQ=.008f, WindowK=65.f;
+constexpr int ProbeUs=80, CompactProbeUs=40, ColdProbeUs=96, MinSlot=8;
 constexpr int Order[]={0,1,2,5,4,3,6,7,8};
 constexpr float Qt[]={20,100,200,300,400,500,600,700,800,900,1000,1100,1200};
 constexpr float Qr[]={1,1.006,1.015,1.028,1.045,1.065,1.068,1.057,1.051,1.052,1.062,1.071,1.080};
@@ -35,31 +35,26 @@ inline float massScale(int count){return .5f*count;}
 enum Mode {Synchronous, Interleave};
 constexpr Mode DefaultMode=Interleave;
 struct Calibration {float ambient=25, r20=R20,switchOhm=.068f,series[9]{};};
-struct Pixel {float t=25,s=25,upper=25; uint64_t stamp=0,lastProbe=0;float sinceProbe=0;};
+struct Pixel {float t=25,s=25,upper=25; uint64_t stamp=0;};
 struct State {
     // Conductance per two wires (W/K), support capacity (J/K), ambient loss (W/K).
     struct Tuning{float gPair=.00020f,cs=.00010f,ga=.00060f;};
     Tuning tuning;int wires=2;Mode mode=DefaultMode;Calibration cal; Pixel cell[9]; float ceiling=450;
     bool armed=false,calibrated=false,initialized=false,fault=false;
     void initializeThermal(uint64_t now){
-        for(auto& p:cell)p={cal.ambient,cal.ambient,cal.ambient,now,now,0};
+        for(auto& p:cell)p={cal.ambient,cal.ambient,cal.ambient,now};
         initialized=true;armed=false;fault=false;
     }
 };
-enum Outcome {Done,Idle,Bad,Unarmed,MissingCal,Small,Temperature,Ambiguous,Mismatch,Sensor,Current,Timing,Fault,WrongUnit,ProbeDue};
+enum Outcome {Done,Idle,Bad,Unarmed,MissingCal,Small,Temperature,Ambiguous,Mismatch,Sensor,Current,Timing,Fault,WrongUnit};
 inline const char* outcomeName(Outcome code){
     static constexpr const char* names[]={"complete","idle","invalid","disabled","uncalibrated",
         "below_resolution","temperature_limit","ambiguous_R","inconsistent_R","invalid_sample",
-        "current_limit","timing_limit","hardware_fault","wrong_unit","probe_required"};
-    static_assert(sizeof(names)/sizeof(*names)==ProbeDue+1);
+        "current_limit","timing_limit","hardware_fault","wrong_unit"};
+    static_assert(sizeof(names)/sizeof(*names)==WrongUnit+1);
     return names[code];
 }
 struct Reading { bool started=false,ok=false,hwfault=false,expired=false,stale=false; float v=0,i=0; unsigned sampleUs=0,onUs=0;uint64_t end=0;float beforeObservation=0,afterObservation=0,measuredRatio=0; };
-struct Window {
-    Outcome status=Done;
-    bool started=false;
-    float dose[9]{};
-};
 // Split bar-center to bar-center NiCr power between the 2.90 mm free span
 // and the two supported portions (nominally 0.65 mm each). Use the same exchange
 // heat flow in both balances and freeze material properties over a single step.
@@ -125,8 +120,8 @@ inline Outcome correct(Pixel& x,float ambient,float measured){
 // matrix. Fit cold residual after a 40 mOhm cable allocation at each tap. Approximate
 // bilateral leg R includes switch and EB copper; T0 is permanently grounded.
 struct Power {float site[9]{},bus=0,pin=0;};
-inline bool admissible(const Power& p,float scale=1.f){
-    return p.bus>0 && p.bus*scale<=8 && p.pin*scale<=5;
+inline bool admissible(const Power& p){
+    return p.bus>0 && p.bus<=8 && p.pin<=5;
 }
 inline Power predict(const State& st,Pins pins,float vm){
     float diag[10]{},rhs[10]{},off[9]{},conductance[10]{},drive[10]{},v[10]{};
@@ -158,10 +153,7 @@ inline bool coldReading(float ambient,float r20,const Reading& r,float& series,i
     series=r.v/r.i-r20*ratio(t,ambient);
     return calibratedSeries(series);
 }
-inline float powerBound(const State& st){return std::max(Pmax,1.08f*6.3f*6.3f/st.cal.r20);}
-inline bool headroom(const State& st,int i,unsigned us){
-    return st.cell[i].upper+MarginK+powerBound(st)*(us+5)/(C20*massScale(st.wires))<st.ceiling;
-}
+inline float powerBound(const State& st){return 6.3f*6.3f/st.cal.r20;}
 // Wait only with the outputs blank. Between waits, service local disarm and driver faults.
 template<class Hardware> Outcome waitRunning(Hardware& hw,uint64_t until){
     while(true){
@@ -172,203 +164,217 @@ template<class Hardware> Outcome waitRunning(Hardware& hw,uint64_t until){
         hw.waitUntil(std::min(until,now+1000));
     }
 }
-// Runtime and thermal identification share one guarded, metered electrical interval.
-template<class Hardware> Outcome driveSlot(State& st,Hardware& hw,Window& out,Reading& r,
-        unsigned active,Pins pins,unsigned us,int site,uint64_t deadline,float& scale,unsigned shortMask=0){
-    const float bound=powerBound(st);
-    Outcome event=hw.service();
-    if(event!=Done)return event;
-    uint64_t now=hw.now();
-    if(now+us+20>deadline){
-        if(site>=0||now+MinSlot+20>deadline)return Timing;
-        us=unsigned(deadline-now-20);
+// One finite timer program. At full level the output stays high until cutoff.
+// At lower levels distribute ON time evenly across the requested duration.
+// Use fewer carrier cycles when necessary to measure during the first high.
+struct Pulse {
+    unsigned span, on, cycles;
+    // Keep the original carrier phase when a temperature cutoff shortens
+    // the last high. All preceding edges stay where the command put them.
+    const unsigned periodSpan=span, totalOn=on, count=cycles;
+    static constexpr unsigned Period=200; // 5 kHz nominal
+    static constexpr unsigned MaxCycles=100000/Period; // 100 ms OSC maximum
+    unsigned rise(unsigned k) const {return k==cycles ? span : k*periodSpan/count;}
+    unsigned width(unsigned k) const {
+        return (k+1==cycles ? on : (k+1)*totalOn/count)-k*totalOn/count;
     }
-    for(int i=0;i<9;i++){advance(st.cell[i],st.cal.ambient,now,0,st.tuning,st.wires);if((active>>i&1)&&!headroom(st,i,us))return Temperature;}
-    if(st.mode==Interleave){
-        float c=Free*C20*massScale(st.wires);
-        for(int i=0;i<9;i++)if((active>>i&1)&&st.cell[i].upper+MarginK+bound*(us+5)/c>=st.ceiling)return Temperature;
+    void stopAt(unsigned elapsed){
+        span=std::min(elapsed,periodSpan);
+        on=cycles=0;
+        for(unsigned k=0;k<count;k++){
+            unsigned begin=k*periodSpan/count;
+            if(begin>=span)break;
+            on+=std::min(span-begin,(k+1)*totalOn/count-k*totalOn/count);
+            cycles++;
+        }
     }
-    const float rail=hw.voltage();if(!(rail>=5.7f&&rail<=6.3f))return Sensor;
-    Power p=predict(st,pins,rail);
-    float priorScale=scale>0?scale:1.f;
-    if(!admissible(p,std::max(1.f,priorScale)))return Current;
-    for(int k=0;k<9;k++)if((shortMask&active)>>k&1)
-        if(st.cell[k].sinceProbe+(us+5)*bound>BlindLimitUJ)return ProbeDue;
-    r=hw.fire(pins,us,site,deadline);
-    if(r.expired)return Timing;
-    if(r.onUs>0)us=r.onUs;
-    out.started|=r.started;
-    // A failed sample still cost energy. Carry the bounded heat into recovery
-    // and latch the fault in the caller, even if no usable current was returned.
-    auto unknown=[&](Outcome reason){
-        if(r.started){
-            const auto end=r.end>=us?r.end:hw.now();
-            for(int k=0;k<9;k++)if(active>>k&1){
-                auto& pixel=st.cell[k];
-                advance(pixel,st.cal.ambient,end-us,0,st.tuning,st.wires);
-                advance(pixel,st.cal.ambient,end,bound,st.tuning,st.wires);
+    // RMT encodes two consecutive levels per word. Each duration is 15
+    // bits. Long low times may occupy more than one word.
+    template<class Symbol,size_t N> unsigned encode(Symbol (&words)[N]) const {
+        unsigned n=0;
+        for(unsigned k=0;k<cycles;k++){
+            const unsigned high=width(k);
+            unsigned low=rise(k+1)-rise(k)-high;
+            if(!low && k+1==cycles)low=5;
+            if(!high||high>32767||!low||n>=N)return 0;
+            const unsigned first=low>32767?30000:low;
+            auto& word=words[n++];
+            word.level0=1;word.duration0=high;
+            word.level1=0;word.duration1=first;
+            for(low-=first;low;){
+                if(n>=N||low<2)return 0;
+                const unsigned part=low>65534?30000:low;
+                auto& blank=words[n++];
+                blank.level0=blank.level1=0;
+                blank.duration0=part/2;blank.duration1=part-part/2;
+                low-=part;
             }
         }
-        return reason;
-    };
-    if(r.hwfault)return unknown(Fault);
-    if(!r.ok||r.end<us)return unknown(Sensor);
-    const auto began=r.end-us;
-    for(auto& c:st.cell)advance(c,st.cal.ambient,began,0,st.tuning,st.wires);
-    if(r.i>0){
-        if(!(r.i<=8 && (site<0||r.i<=5) && p.pin*(r.i/p.bus)<=5 && std::abs(p.bus-r.i)<std::max(.25f,.22f*p.bus)))return unknown(Current);
-        priorScale=r.i/p.bus;
-        scale=priorScale;
+        return n;
     }
-    for(float& w:p.site)w*=priorScale*priorScale;
-    Outcome observation=Done;
-    if(site>=0){
-        if(!(r.i>.25f&&r.v>1.f&&r.sampleUs>0&&r.sampleUs<us))return unknown(Sensor);
-        float rn=r.v/r.i-st.cal.series[site],w=r.i*r.i*rn;
-        if(!(rn>0&&std::isfinite(w)&&w<bound))return unknown(Sensor);
-        p.site[site]=w;
-        Pixel& c=st.cell[site];
-        advance(c,st.cal.ambient,began+r.sampleUs,w,st.tuning,st.wires);
-        r.measuredRatio=rn/st.cal.r20;r.beforeObservation=c.t;
-        observation=correct(c,st.cal.ambient,r.measuredRatio);r.afterObservation=c.t;
-        if(observation==Done){c.sinceProbe=0;c.lastProbe=began+r.sampleUs;}
-    }else{
-        for(int k=0;k<9;k++)if(active>>k&1)st.cell[k].sinceProbe+=bound*(us+5);
-    }
-    // Even a rejected observation follows an actual timed pulse.
-    for(int k=0;k<9;k++){
-        advance(st.cell[k],st.cal.ambient,r.end,p.site[k],st.tuning,st.wires);
-        out.dose[k]+=us*p.site[k];
-    }
-    if(observation!=Done)return observation;
-    hw.note(st,active,us,site,r,p);
-    for(const auto& c:st.cell)if(c.upper+MarginK>=st.ceiling)return Temperature;
-    return Done;
-}
-// Check every target before heating any pixel in this pass. A measurement
-// consumes part of the requested energy, even in a one-pixel pulse.
-struct PulsePlan {
-    float targets[9]{};
-    unsigned probeUs[9]{},shortMask=0;
-    Outcome prepare(const State& st,unsigned active,unsigned span,const float* levels,
-                    bool repeated,float rail,uint64_t now){
-        if(!active)return Idle;
-        if(!st.calibrated)return MissingCal;
-        if(!st.armed||!st.initialized||st.fault)return Unarmed;
-        const float bound=powerBound(st);
-        const float probePower=std::min(bound,1.08f*rail*rail/st.cal.r20);
-        for(int i=0;i<9;i++)if(active>>i&1){
-            float e=targets[i]=FullScaleW*levels[i]*span;
-            if(e<bound*MinSlot*.5f)return Small;
-            probeUs[i]=std::min(unsigned(ProbeUs),unsigned(e/probePower));
-            if(probeUs[i]>=CompactProbeUs)continue;
-            if(repeated)return ProbeDue;
-            const auto& c=st.cell[i];
-            if(c.sinceProbe>0&&(c.sinceProbe+e>BlindLimitUJ||now-c.lastProbe>100000))return ProbeDue;
-            shortMask|=1U<<i;
-        }
-        return Done;
+    static Pulse make(unsigned span,unsigned on){
+        if(on==span)return {span,on,1};
+        const unsigned minHigh=on<2*CompactProbeUs?MinSlot:CompactProbeUs;
+        unsigned cycles=std::min({(span+Period/2)/Period,on/minHigh,(span-on)/MinSlot});
+        return {span,on,std::max(1U,cycles)};
     }
 };
-// One pulse addresses a single pixel in interleave mode or a simultaneous group.
-template<class Hardware> Outcome runPulse(State& st,Hardware& hw,unsigned activeMask,unsigned span,
-                                          const PulsePlan& plan,uint64_t start){
-    Window out;
-    const float bound=powerBound(st),railAtStart=hw.voltage();
-    const auto& targets=plan.targets;
-    const auto& probeUs=plan.probeUs;
-    unsigned frames=1,tranches[9]{};
-    for(int i=0;i<9;i++)if(activeMask>>i&1){
-        tranches[i]=std::max(1U,std::min((span+999)/1000,unsigned(targets[i]/(bound*(ProbeUs+MinSlot)))));
-        frames=std::max(frames,tranches[i]);
+
+// Stop at the first crossing of the configured temperature. The prediction
+// and the observer use the same heat balance and the same PWM edges.
+inline void heat(Pixel& x,const State& st,uint64_t end,float watts){
+    while(x.stamp<end)
+        advance(x,st.cal.ambient,std::min(x.stamp+100,end),watts,st.tuning,st.wires);
+}
+inline void truncateAtTarget(const State& st,int i,float watts,Pulse& wave,uint64_t start){
+    Pixel x=st.cell[i];
+    for(unsigned k=0;k<wave.cycles;k++){
+        const auto begin=start+wave.rise(k);
+        advance(x,st.cal.ambient,begin,0,st.tuning,st.wires);
+        const auto finish=begin+wave.width(k);
+        while(x.stamp<finish && x.t<st.ceiling){
+            Pixel next=x;
+            advance(next,st.cal.ambient,std::min(x.stamp+100,finish),watts,st.tuning,st.wires);
+            if(next.t>st.ceiling)break;
+            x=next;
+        }
+        if(x.stamp>=finish)continue;
+        // Only the last integration step can contain the first crossing.
+        unsigned lo=unsigned(x.stamp-begin),hi=std::min(lo+100,wave.width(k));
+        while(hi-lo>1 && x.t<st.ceiling){
+            unsigned mid=(lo+hi)/2;
+            Pixel end=x;
+            advance(end,st.cal.ambient,begin+mid,watts,st.tuning,st.wires);
+            if(end.t<=st.ceiling)lo=mid;else hi=mid;
+        }
+        if(lo<MinSlot)lo=0;
+        wave.span=unsigned(begin-start)+lo;
+        wave.on=k*wave.totalOn/wave.count+lo;
+        wave.cycles=k+(lo>0);
+        return;
     }
-    const uint64_t deadline=start+span;
-    // Shared-current corrections are retained within this command for short continuations
-    // of the same parity pattern, which have no ADC aperture of their own.
-    float currentScale[512]{};
-    auto attempt=[&](unsigned active,Pins pins,unsigned us,int site){
-        Reading reading;
-        return driveSlot(st,hw,out,reading,active,pins,us,site,deadline,currentScale[active],plan.shortMask);
-    };
-    for(unsigned f=0;f<frames&&out.status==Done;f++){
-        out.status=waitRunning(hw,start+uint64_t(f)*span/frames);
-        if(out.status!=Done)break;
-        uint64_t frameStart=hw.now();
-        for(auto& pixel:st.cell)advance(pixel,st.cal.ambient,frameStart,0,st.tuning,st.wires);
-        // Probes heat the array. Admit the whole synchronous selection before any probe.
-        Power simultaneous;
-        if(!f && __builtin_popcount(activeMask)>1){
-            simultaneous=predict(st,group(activeMask),railAtStart);
-            if(!admissible(simultaneous)){out.status=Current;break;}
-            // Even at equal levels one branch can finish early. Less supply sag
-            // can push a remaining pair above the tap limit.
-            if(__builtin_popcount(activeMask)==3){
-                for(unsigned bits=activeMask;bits;bits&=bits-1){
-                    unsigned pair=activeMask^(bits & -bits);
-                    if(!admissible(predict(st,group(pair),railAtStart))){out.status=Current;break;}
-                }
-                if(out.status!=Done)break;
+}
+
+// The ADC samples the first high of the programmed pulse. Apply its
+// resistance correction immediately and shorten the remaining time if needed.
+struct Feedback {
+    State& st;
+    unsigned mask;
+    int site;
+    Power power;
+    Outcome code=Done;
+    void sample(Reading& r,uint64_t start,Pulse& wave){
+        if(!r.ok){code=Sensor;return;}
+        if(r.i>0){
+            if(!(r.i<=8 && (site<0||r.i<=5) && power.pin*(r.i/power.bus)<=5 &&
+                 std::abs(power.bus-r.i)<std::max(.25f,.22f*power.bus))){
+                code=Current;return;
             }
+            float scale=r.i/power.bus;
+            for(float& w:power.site)w*=scale*scale;
         }
-        float aim[9]{};unsigned probeMask=0;
-        for(int i=0;i<9;i++)if(activeMask>>i&1){
-            unsigned index=f*tranches[i]/frames;
-            bool next=f==0||index!=(f-1)*tranches[i]/frames;
-            aim[i]=targets[i]*float(index+1)/tranches[i];
-            if(next&&!(plan.shortMask>>i&1))probeMask|=1U<<i;
-        }
-        unsigned dwell[9]={};
-        std::copy_n(probeUs,9,dwell);
-        if(__builtin_popcount(probeMask)>1){
-            // Shared taps make some selected branches cooler at the same group duty.
-            // Deposit part of their extra demand during their already required probe,
-            // eliminating otherwise separate trailing enable/latch transitions.
-            auto pg=(!f && probeMask==activeMask)?simultaneous:predict(st,group(probeMask),hw.voltage());
-            float pSingle[9]{},sharedUs=1.e8f;
-            for(int i=0;i<9;i++)if(probeMask>>i&1){
-                auto ps=predict(st,isolated(i),hw.voltage());pSingle[i]=ps.site[i];
-                sharedUs=std::min(sharedUs,std::max(0.f,aim[i]-out.dose[i]-probeUs[i]*pSingle[i])/pg.site[i]);
+        if(site>=0){
+            if(!(r.i>.25f&&r.v>1.f&&r.sampleUs>0&&r.sampleUs<wave.width(0))){
+                code=Sensor;return;
             }
-            for(int i=0;i<9;i++)if(probeMask>>i&1){
-                float need=aim[i]-out.dose[i];
-                float want=(need-sharedUs*pg.site[i])/pSingle[i];
-                float permitted=std::min({160.f,need/bound,C20*massScale(st.wires)*(st.ceiling-MarginK-st.cell[i].upper)/bound-6.f});
-                dwell[i]=unsigned(std::max(float(probeUs[i]),std::min(std::round(want),std::floor(permitted))));
-            }
+            const float rn=r.v/r.i-st.cal.series[site],w=r.i*r.i*rn;
+            if(!(rn>0&&std::isfinite(w)&&w<powerBound(st))){code=Sensor;return;}
+            power.site[site]=w;
+            auto& c=st.cell[site];
+            advance(c,st.cal.ambient,start,0,st.tuning,st.wires);
+            heat(c,st,start+r.sampleUs,w);
+            r.measuredRatio=rn/st.cal.r20;
+            r.beforeObservation=c.t;
+            code=correct(c,st.cal.ambient,r.measuredRatio);
+            r.afterObservation=c.t;
+            if(code!=Done)return;
         }
-        for(unsigned i=0;i<9&&out.status==Done;i++)
-            if(probeMask>>i&1)out.status=attempt(1U<<i,isolated(i),dwell[i],i);
-        for(int iter=0;iter<100&&out.status==Done;iter++){
-            unsigned active=0;
-            for(int i=0;i<9;i++)if((activeMask>>i&1)&&aim[i]-out.dose[i]>=bound*MinSlot*.5f)active|=1U<<i;
-            if(!active)break;
-            auto pins=group(active);auto p=predict(st,pins,hw.voltage());
-            float scale=currentScale[active]>0?currentScale[active]:1.f;
-            for(float& w:p.site)w*=scale*scale;
-            float duration=st.mode==Interleave?128:MaxSlot,weakestNeed=0,maxWithinTolerance=duration;
-            for(int i=0;i<9;i++)if(active>>i&1){
-                float available=C20*massScale(st.wires)*(st.ceiling-MarginK-st.cell[i].upper)/bound-6.f;
-                float w=std::max(.01f,p.site[i]),need=aim[i]-out.dose[i];
-                duration=std::min(duration,std::min(available,need/w));
-                weakestNeed=std::max(weakestNeed,need/w);
-                maxWithinTolerance=std::min(maxWithinTolerance,std::min(available,(need+bound*MinSlot*.5f)/w));
-            }
-            // When another setup may not fit, spend the last joint dwell on the
-            // neediest branch while all other branches remain within one half-slot
-            // energy allowance. No thermal, current or wall-time limit changes.
-            uint64_t current=hw.now();
-            if(__builtin_popcount(active)>1 && (current>=deadline||deadline-current<unsigned(std::max(0.f,duration)+85)))
-                duration=std::min(weakestNeed,maxWithinTolerance);
-            if(duration<0){out.status=Temperature;break;}
-            unsigned us=std::clamp(unsigned(std::lround(duration)),unsigned(MinSlot),unsigned(MaxSlot));
-            out.status=attempt(active,pins,us,-1);
-            if(iter==99&&out.status==Done)out.status=Timing;
-        }
+        for(int i=0;i<9 && wave.on;i++)if(mask>>i&1)
+            truncateAtTarget(st,i,power.site[i],wave,start);
     }
-    if(out.status==Done)out.status=waitRunning(hw,deadline);
-    if(out.status!=Done&&out.status!=Unarmed&&!(out.status==Current&&!out.started)&&out.status!=Temperature&&out.status!=Timing&&out.status!=ProbeDue){
+};
+
+// Both numerical fixtures observe the same first plateau and emit only
+// the part of the waveform that precedes the corrected cutoff.
+template<class Hardware> Reading replay(Hardware& hw,Pins pins,Pulse& wave,Feedback& feedback){
+    const int site=feedback.site;
+    const unsigned first=wave.width(0);
+    hw.waitUntil(hw.now()+18+(site>=0&&first<ProbeUs?14:0));
+    const auto start=hw.now();
+    Reading r=hw.sample(pins,first,site);
+    feedback.sample(r,start,wave);
+    if(feedback.code!=Done||!wave.on||(site>=0&&wave.span<std::min(first,unsigned(CompactProbeUs)))){
+        wave.stopAt(std::min(first,unsigned(CompactProbeUs)));
+    }
+    for(unsigned k=0;k<wave.cycles;k++){
+        hw.waitUntil(start+wave.rise(k));
+        auto edge=hw.emit(pins,wave.width(k),k?-1:site);
+        if(!edge.ok||edge.hwfault){r.ok=false;r.hwfault=edge.hwfault;break;}
+    }
+    r.end=start+wave.span;
+    r.onUs=wave.on;
+    hw.waitUntil(r.end+8);
+    return r;
+}
+
+template<class Hardware> Outcome deliver(State& st,Hardware& hw,unsigned mask,
+                                        Pulse wave,int site,Reading& r,uint64_t diagnosticEnd=0){
+    const float vm=hw.voltage();
+    if(!(vm>=5.7f&&vm<=6.3f))return Sensor;
+    auto pins=site>=0?isolated(site):group(mask);
+    Feedback fb{st,mask,site,predict(st,pins,vm)};
+    if(!admissible(fb.power))return Current;
+    const auto requested=wave.on;
+    for(int i=0;i<9&&wave.on;i++)if(mask>>i&1)
+        truncateAtTarget(st,i,fb.power.site[i],wave,st.cell[i].stamp);
+    if(!wave.on||(diagnosticEnd&&wave.on!=requested))return Temperature;
+    if(wave.width(0)<CompactProbeUs)fb.site=-1;
+    if(diagnosticEnd){
+        r=hw.fire(pins,wave.on,site,diagnosticEnd);
+        if(r.expired)return Timing;
+        if(r.ok){Pulse fixed=wave;fb.sample(r,r.end-wave.span,fixed);}
+    }else r=hw.play(pins,wave,fb);
+
+    if(r.hwfault)fb.code=Fault;
+    else if(fb.code==Done&&(!r.started||!r.ok||r.onUs!=wave.on||r.end<wave.span))fb.code=Sensor;
+    if(fb.code!=Done){
+        // Account for heat even when the measurement failed.
+        if(r.started){
+            for(int i=0;i<9;i++)if(mask>>i&1){
+                auto& c=st.cell[i];
+                const auto end=hw.now();
+                advance(c,st.cal.ambient,end-wave.on,0,st.tuning,st.wires);
+                heat(c,st,end,powerBound(st));
+            }
+        }
         st.armed=false;st.fault=true;
+        return fb.code;
     }
-    return out.status;
+    for(int i=0;i<9;i++)if(mask>>i&1){
+        auto& c=st.cell[i];
+        for(unsigned k=0;k<wave.cycles;k++){
+            const auto begin=r.end-wave.span+wave.rise(k);
+            advance(c,st.cal.ambient,begin,0,st.tuning,st.wires);
+            heat(c,st,begin+wave.width(k),fb.power.site[i]);
+        }
+    }
+    hw.note(st,mask,wave.on,fb.site,r,fb.power);
+    return wave.on<requested?Temperature:Done;
+}
+
+template<class Hardware> Outcome runPulse(State& st,Hardware& hw,unsigned mask,unsigned span,
+                                         const float* levels){
+    auto service=hw.service();
+    if(service!=Done)return service;
+    const uint64_t now=hw.now();
+    int pixel=-1;
+    for(int i=0;i<9;i++){
+        advance(st.cell[i],st.cal.ambient,now,0,st.tuning,st.wires);
+        if(mask>>i&1)pixel=i;
+    }
+    const unsigned on=unsigned(std::lround(levels[pixel]*span));
+    if(on<MinSlot)return Small;
+    Reading r;
+    return deliver(st,hw,mask,Pulse::make(span,on),(mask&(mask-1))?-1:pixel,r);
 }
 } // namespace tpp

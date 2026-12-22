@@ -8,7 +8,7 @@ Virtual PulseTile listens for Open Sound Control (OSC) over UDP at 127.0.0.1 por
 
 In the default **interleave** mode, duration T applies to each nonzero pixel in the order sent. A command for N such pixels takes approximately N × T. Zero levels take no time. One OSC message schedules the entire sequence.
 
-For example, `/tpp/ta/1 1.0 1.0 11 12 13 21 22 23` requests six successive 1 ms pulses. Each pixel gets a 4.36 mJ target. The driver switches the supply on and off to deliver this energy within each pixel’s pulse. Once the energy target is met, the driver stays off until the next turn. Current, temperature and timing limits can stop a sequence early.
+For example, `/tpp/ta/1 1.0 3.0 22` applies full supply voltage to pixel 22 for one uninterrupted pulse of up to 3 ms. The controller shortens the pulse if the estimated mean wire temperature reaches its target. This stops the remaining sequence. A current or measurement fault can also end delivery.
 
 | Address | Arguments in order |
 |---|---|
@@ -22,7 +22,7 @@ IDs give row and column, each counted from 1. ID 22 is the center pixel. Each ID
 
 | Parameter | Accepted values |
 |---|---|
-| Power level | 0.0–1.0 per pixel. Level 1.0 requests 4.36 W mean NiCr power during the requested pulse. |
+| Power level | 0.0–1.0 per pixel. Level 1.0 is continuous drive. A fractional level sets the fraction of each PWM cycle spent ON. |
 | Pulse duration | 1–100 ms per pixel |
 | Pulse count | 1–32, with a maximum train duration of 2 s |
 | Duty cycle | 0.05–1.0. Requested period between pulses of the same pixel = T / duty cycle. It cannot be shorter than one complete pass through the pixels. No gap follows the last pass. |
@@ -33,9 +33,9 @@ IDs give row and column, each counted from 1. ID 22 is the center pixel. Each ID
 /tpp/ta/1/train 20 2.0 0.1 22 0.5 33 0.25
 ```
 
-In interleave mode the train repeats a pair of 2 ms pulses twenty times. Pixel 22 runs at half level from 0–2 ms and pixel 33 at quarter level from 2–4 ms. Both are off for the next 16 ms. The pair repeats every 20 ms for a total scheduled span of 384 ms. In general, the period is max(T / duty, N × T). If the adjusted train exceeds 2 s the receiver declines it before heating.
+The train example requests 2 ms on pixel 22 at 50% power followed by 2 ms on pixel 33 at 25% power. It requests a new pair every 20 ms. The nominal duration is 384 ms. In general, the nominal period is max(T / duty, N × T). Switching and measurement setup take additional time when the pulses are back to back. The receiver declines nominal schedules over 2 s.
 
-Each nonzero pixel of a repeated train must have enough requested energy for an isolated resistance measurement in each pulse. The board charges that measurement to the requested energy. At 5.8 V with four nominal wires, the minimum budget for a measurement is about 1.00 mJ (level 0.23 at 1 ms). At 6.0 V the minimum rises to about 1.075 mJ. At 6.3 V it reaches 1.185 mJ, so a 1 ms quarter-level train is declined before the first edge. The minimum depends on measured rail voltage and calibrated wire resistance. Individual commands retain the limited unmeasured energy allowance.
+Power controls pulse-width modulation (PWM) within a pulse. For example, `/tpp/ta/1/train 20 3.0 0.05 22 0.25` requests 20 pulses, 60 ms apart, with 50 µs ON and 150 µs OFF during each 3 ms pulse. The timer uses whole microseconds. At low power the controller can use fewer PWM cycles to fit the electrical measurement. The minimum ON time is 8 µs. When the first ON time is at least 40 µs the controller samples during that ON time. Shorter pulses use the calibrated model without a fresh resistance reading.
 
 ## Model temperatures
 
@@ -55,11 +55,11 @@ Each value estimates the mean temperature of the wire suspended over that pixel'
 
 Virtual PulseTile starts in **interleave** mode at 700 °C (the physical controller defaults to 450 °C) and accepts up to nine pixels. The temperature limit ranges from 100 to 750 °C. An invalid argument at a recognized configuration address returns the string `invalid`.
 
-Synchronous mode schedules up to three pixels together over the same T. The controller checks the requested group before the first powered measurement. If a triple finishes one pixel early, the remaining pair will draw from a less heavily loaded supply. The board checks all three possible pairs in advance. If any exceeds the predicted current limits, it skips the entire pulse without heating. In either mode a limit encountered after heating starts can interrupt delivery.
+Synchronous mode uses a common enable signal for up to three current-admissible pixels. All nonzero levels must match. Use interleaved mode for different levels. The controller estimates individual powers in a simultaneous group from the electrical model and the shared current measurement.
 
 The board sends one reply to the IP address and port of the requesting client and continues immediately. Status fields in order are state (`disabled`, `ready` or `playing`), calibrated (0/1), fault (0/1), wire count, most recent J1 voltage in V, configured NiCr limit in °C, and configured mode. Their OSC types are `,siiiffs`. The last two fields describe the settings for the next command. Status is optional.
 
-`/tpp/ta/1/train/status` queries the last train processed by this array. It returns `requested`, `completed` and `result` (OSC `,iis`). One completed repetition means every nonzero pixel finished its pulse within the controller’s energy resolution. A stopped repetition can have delivered partial energy. Results include `idle`, `playing`, `complete`, `probe_required`, `below_resolution`, `current_limit`, `temperature_limit`, `timing_limit` and fault reasons. A later train replaces the record. A dropped or overlapping packet leaves the previous record intact. This optional query cannot confirm delivery of a particular UDP packet.
+`/tpp/ta/1/train/status` queries the last train processed by this array. It returns `requested`, `completed` and `result` (OSC `,iis`). One completed repetition means every nonzero pixel finished its requested pulse duration. A stopped repetition can have delivered partial energy. Results include `idle`, `playing`, `complete`, `below_resolution`, `current_limit`, `temperature_limit`, `timing_limit` and fault reasons. A later train replaces the record. A dropped or overlapping packet leaves the previous record intact. This optional query cannot confirm delivery of a particular UDP packet.
 
 ## Optional Python example
 
