@@ -14,7 +14,7 @@ Version 1.0.5 changes the power scale. A given command can deliver more energy t
 
 ## Desktop apps
 
-The full download includes **Virtual PulseTile** and **PulseTile Terminal**. Choose the terminal-only download if you already have a simulator or controller. Both apps run locally without an account or a separate Python installation.
+Each download includes **Virtual PulseTile** and **PulseTile Terminal**. Both apps run locally without an account or a separate Python installation.
 
 Extract the archive and open each app from its folder. On macOS, choose arm64 for Apple silicon or x86_64 for Intel. On Windows and Linux, keep the libraries next to the executable. Mac builds are not notarized and Windows builds are unsigned.
 
