@@ -249,16 +249,17 @@ class ArrayMap(W.QWidget):
             f.setPixelSize(10)
             f.setWeight(G.QFont.Normal)
             p.setFont(f)
-            if self.show_ids and r.width() > 30:
+            with_id = self.show_ids and r.width() > (37 if self.show_values else 22)
+            if with_id:
                 p.setOpacity(0.64)
                 p.drawText(r.adjusted(5, 4, 0, 0), Qt.AlignLeft | Qt.AlignTop, str(code))
                 p.setOpacity(1)
-            if self.show_values and r.width() > 36:
+            if self.show_values and r.width() >= 19:
                 txt = readout(v, 3 if MAPS[self.selected_name] == 4 else 2)
                 f.setPixelSize(max(9, min(28, int(r.width() * 1.46 / max(len(txt), 5)))))
                 f.setWeight(G.QFont.Medium)
                 p.setFont(f)
-                p.drawText(r.adjusted(0, 8, 0, 0), Qt.AlignCenter, txt)
+                p.drawText(r.adjusted(0, 8 if with_id else 0, 0, 0), Qt.AlignCenter, txt)
         y = int(r.bottom()) + 12
         gradient = G.QLinearGradient(4, 0, self.width() - 4, 0)
         for i, col in enumerate(cols):

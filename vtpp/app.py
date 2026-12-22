@@ -175,7 +175,8 @@ class Window(W.QMainWindow):
             label("UDP", "strong", "Local listening address and port for binary OSC commands.")
         )
         self.host = W.QLineEdit(host)
-        self.host.setFixedWidth(123)
+        self.host.setMinimumWidth(93)
+        self.host.setMaximumWidth(123)
         self.host.setAccessibleName("UDP address")
         self.host.setToolTip(
             "Local address. Use 127.0.0.1 for this computer or a local interface address for a trusted network."
@@ -250,7 +251,7 @@ class Window(W.QMainWindow):
         col.addWidget(self.map_name)
         self.map = ArrayMap()
         self.map.selected.connect(self.toggle_pixel)
-        col.addWidget(self.map)
+        col.addWidget(self.map, 1)
         self.layout_note = label("", "sub")
         self.layout_note.setWordWrap(True)
         col.addWidget(self.layout_note)
@@ -287,7 +288,6 @@ class Window(W.QMainWindow):
         self.legend = label()
         self.legend.setWordWrap(True)
         col.addWidget(self.legend)
-        col.addStretch(1)
         self.split.splitterMoved.connect(self.fit_map)
         self.tracks = None
         page.addWidget(separator())
@@ -527,20 +527,12 @@ class Window(W.QMainWindow):
             return
         cfg = self.engine.config
         h = int((self.map.parentWidget().width() - 28) * cfg.rows / cfg.cols) + 43
-        self.map.setFixedHeight(
-            max(
-                110,
-                min(
-                    h,
-                    self.height()
-                    - (
-                        208 + (self.problem.height() if self.problem.isVisible() else 0)
-                        if self.compact
-                        else 390
-                    ),
-                ),
-            )
-        )
+        if self.compact:
+            # Let the layout reserve exactly the space used by the controls and any UDP warning.
+            self.map.setMinimumHeight(110)
+            self.map.setMaximumHeight(max(110, h))
+        else:
+            self.map.setFixedHeight(max(110, min(h, self.height() - 390)))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -855,7 +847,6 @@ class Window(W.QMainWindow):
     def update_map(self, rows, values, changed):
         name = self.map_name.currentText()
         k = MAPS[name]
-        unit = UNITS[k]
         if changed:
             self.peaks = rows[:, 1:].reshape(len(rows), 9, 7).max(axis=0)
             ix = IDS.index(self.chosen[0])
