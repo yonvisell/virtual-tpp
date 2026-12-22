@@ -18,6 +18,15 @@ Start with **Center pulse**. Press Enter in Command or click ↵. Click a pixel 
 
 The opening example uses an independent cold simulation. The model starts at 25 °C. The controller defaults to a 700 °C temperature limit, four wires per pixel, a 5.8 V supply, interleaving and 21 cells per exposed span. These are simulation parameters. The app only drives a numerical model. It does not qualify a physical device.
 
+## Confirm reception with TPP Terminal
+
+1. Open Virtual TPP and check for the green **Listening** dot. Only one receiver can use the same local address and port. A red ring indicates a closed socket.
+2. Click **Terminal** or launch **TPP Terminal** separately. The standalone application uses 127.0.0.1 port 5054 initially. Press Enter to send the prefilled command `/tpp/ta/1 1.0 3.0 22` over UDP.
+3. Click **Last command** within the buffer interval to inspect the pulse. **Resume live** returns to scrolling. New commands leave a held snapshot intact. **Array only** hides the plots and **Expand** restores them.
+4. Enter `/tpp/ta/1/status` in the terminal. A reply confirms that a controller answered. Drive commands have no acknowledgement. Use ↑ and ↓ to recall commands.
+
+![TPP Terminal](docs/Terminal.png) ![Compact view](docs/Array.png)
+
 ## Send from Max
 
 Open **Virtual TPP.maxpat** in the Max examples folder. Lock the patch and click either message. The first drives pixel 22 for 3 ms. The second sends 20 pulses spaced 60 ms apart. The [direct patch](examples/Max/Virtual%20TPP.maxpat) uses Max’s built-in `udpsend 127.0.0.1 5054`. The [CNMAT example](examples/Max/Virtual%20TPP%20CNMAT.maxpat) sets OpenSoundControl to single-message mode when it opens. Virtual TPP and the R2L controller expect one typed OSC message per datagram.

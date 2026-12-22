@@ -78,11 +78,11 @@ def apply_style(parent, p):
     QLabel#warn {{color:{warn};}}
     QPushButton,QToolButton,QComboBox,QLineEdit,QPlainTextEdit,QSpinBox,QDoubleSpinBox {{
       padding:5px 7px; border:1px solid {line};border-radius:5px;min-height:17px;selection-color:{bg};selection-background-color:{accent};}}
-    QPushButton,QToolButton,QComboBox#flat {{border-color:transparent;background:transparent;}}
-    QPushButton:hover,QComboBox:hover,QToolButton:hover,QPushButton:checked {{background:{wash};border-color:{line};}}
+    QPushButton,QToolButton,QComboBox#flat {{border:1px solid {line};background:transparent;}}
+    QPushButton:hover,QComboBox:hover,QToolButton:hover,QPushButton:checked {{background:{wash};border-color:{sub};}}
     QPushButton:focus,QComboBox:focus,QLineEdit:focus,QPlainTextEdit:focus,QSpinBox:focus,QDoubleSpinBox:focus {{border-color:{accent};}}
     QPushButton#primary {{background:{fg};color:{bg};font-weight:550;}}
-    QPushButton#live:checked {{color:{accent};border-color:{accent};font-weight:600;}}
+    QPushButton#smallLive:checked,QPushButton#live:checked {{color:{accent};border-color:{accent};font-weight:600;}}
     QPushButton#help {{border:1px solid {sub};border-radius:11px;min-width:20px;min-height:20px;max-width:20px;max-height:20px;padding:0;}}
     QPushButton:disabled {{color:{sub};}}
 
@@ -296,8 +296,10 @@ class Interval(W.QWidget):
 
     def set_range(self, a, b, l, r, t):
         if not self.drag:
+            old = self.limits
             self.limits = (a, max(b, a + 0.001), max(a, l), min(b, r), t)
-            self.update()
+            if old != self.limits:
+                self.update()
 
     def scale(self, t):
         a, b, *_ = self.limits

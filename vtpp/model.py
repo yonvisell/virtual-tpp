@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from . import _core, client
+from .protocol import encode
 
 DATA = Path(__file__).parent / "data"
 ASSEMBLIES = json.loads((DATA / "assemblies.json").read_text(encoding="utf-8"))
@@ -91,33 +92,7 @@ class Config:
 
 
 def command(text, config):
-    """Encode one command using the same types as the R2L client."""
-    words = text.strip().split()
-    if not words:
-        raise ValueError("Enter an OSC address followed by arguments.")
-    path, *args = words
-    if path in ["/train", "/pattern"]:
-        path = config.address + path
-    if not path.startswith(config.address):
-        raise ValueError("Use array address " + config.address)
-    suffix = path[len(config.address) :]
-    if suffix in ("/status", "/temperature", "/train/status") and not args:
-        return client.message(path, "")
-    if suffix == "/config" and len(args) == 1 and args[0].strip('"') in client.MODES:
-        return client.message(path, "s", args[0].strip('"'))
-    if suffix == "/config/limit" and len(args) == 1 and 100 <= float(args[0]) <= 750:
-        return client.message(path, "f", float(args[0]))
-    if suffix == "" and len(args) >= 3:
-        return client.pulse(path, float(args[0]), float(args[1]), list(map(int, args[2:])))
-    k = {"/train": 3, "/pattern": 1}.get(suffix)
-    if not k or len(args) <= k or (len(args) - k) % 2:
-        raise ValueError("Check the command address and the number of arguments.")
-    levels = {int(p): float(v) for p, v in zip(args[k::2], args[k + 1 :: 2])}
-    if len(levels) * 2 != len(args) - k:
-        raise ValueError("Specify each pixel once.")
-    if k == 1:
-        return client.pattern(config.address, float(args[0]), levels)
-    return client.train(config.address, int(args[0]), float(args[1]), float(args[2]), levels)
+    return encode(text, config.address)
 
 
 def duration(s, default="ms"):

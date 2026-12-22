@@ -1,6 +1,7 @@
 """A wall-clock OSC endpoint and a separate numerical worker, independent of Qt."""
 
 import dataclasses
+import errno
 import queue
 import select
 import socket
@@ -20,6 +21,13 @@ def bind(host, port):
         sock.bind((host, port))
         sock.setblocking(False)
         return sock
+    except OSError as exc:
+        sock.close()
+        if exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048:
+            raise OSError(
+                f"UDP port {port} is in use. Choose a different port or stop the other listener."
+            ) from exc
+        raise
     except Exception:
         sock.close()
         raise

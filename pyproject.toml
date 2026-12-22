@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "virtual-tpp"
-version = "1.0.1"
+version = "1.0.2"
 description = "Interactive thermopneumatic pixel simulator and OSC receiver"
 authors = [{name="Yon Visell"}]
 requires-python = ">=3.11"
@@ -12,6 +12,7 @@ dependencies = ["PySide6-Essentials==6.9.3","numpy==2.2.6","pyqtgraph==0.14.0"]
 
 [project.gui-scripts]
 virtual-tpp = "vtpp.app:main"
+tpp-terminal = "vtpp.terminal:main"
 [project.scripts]
 tpp-client = "vtpp.client:main"
 tpp-benchmark = "vtpp.benchmark:main"

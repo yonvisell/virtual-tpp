@@ -199,3 +199,57 @@ def test_editor_pause_live_export(ui, tmp_path, monkeypatch):
         assert c.status()["state"] == "ready"
     finally:
         c.close()
+
+
+def test_terminal_compact_and_reception(ui):
+    click(ui.terminal_btn)
+    terminal = ui.terminal
+    assert terminal.isVisible()
+    assert int(terminal.port.text()) == ui.engine.address[1]
+    QTest.keyClick(terminal.entry, Qt.Key_Return)
+    wait(
+        lambda: (
+            ui.engine.accepted == 1
+            and not ui.demo
+            and ui.engine.history.end > ui.engine.board_end + 30000
+        )
+    )
+    assert ui.engine.last_command["origin"] == "udp"
+    terminal.entry.setText("/tpp/ta/1/status")
+    QTest.keyClick(terminal.entry, Qt.Key_Return)
+    wait(lambda: "Reply  ready" in terminal.output.toPlainText())
+    QTest.keyClick(terminal.entry, Qt.Key_Up)
+    assert terminal.entry.text().endswith("/status")
+    terminal.entry.setText("/tpp/ta/1 1.0 3.0 99")
+    QTest.keyClick(terminal.entry, Qt.Key_Return)
+    assert "Not sent" in terminal.output.toPlainText()
+    assert ui.engine.received == 2
+    click(ui.recent)
+    wait(lambda: ui.hold is not None)
+    click(ui.compact_btn)
+    assert ui.compact and not ui.wrapper.isVisible() and ui.map.isVisible()
+    assert ui.metrics[0].text().startswith("156 mN")
+    assert ui.width() < 460
+    terminal.entry.setText("/tpp/ta/1 1.0 3.0 22")
+    QTest.keyClick(terminal.entry, Qt.Key_Return)
+    wait(lambda: ui.engine.accepted == 2 and "New input" in ui.state.text())
+    click(ui.small_live)
+    wait(lambda: ui.hold is None and ui.small_live.isChecked())
+    ui.toggle_compact()
+    assert ui.wrapper.isVisible() and ui.width() > 800
+    terminal.close()
+
+
+def test_receiver_collision(ui):
+    other = Window(port=ui.engine.address[1])
+    try:
+        other.show()
+        assert "in use" in other.problem.text()
+        assert other.problem.isVisible() and other.engine.address is None
+        assert not other.listen.icon().isNull() and other.listen.text() == "Listen"
+        click(ui.listen)
+        click(other.listen)
+        assert other.engine.address and other.listen.text() == "Listening"
+        assert not other.problem.isVisible()
+    finally:
+        other.close()

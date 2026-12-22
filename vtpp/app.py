@@ -29,6 +29,7 @@ from .model import (
 from .plots import Plots
 from .receiver import Engine, describe
 from .settings import Settings
+from .terminal import Terminal
 from .widgets import (
     ArrayMap,
     Interval,
@@ -111,7 +112,12 @@ class Window(W.QMainWindow):
 
     def __init__(self, host="127.0.0.1", port=5054, cfg=Config(), demo=True):
         super().__init__()
-        self.setWindowTitle("Virtual TPP")
+        self.setWindowTitle("Virtual TPP 1.0.2")
+        self.compact = False
+        self.terminal = None
+        self.quiet = False
+        self.drawn_at = None
+        self.busy_seen = 0
         self.setWindowIcon(G.QIcon(str(DATA / "device.svg")))
         self.resize(1160, 810)
         self.setMinimumSize(834, 625)
@@ -162,8 +168,9 @@ class Window(W.QMainWindow):
         logo = label()
         logo.setPixmap(self.windowIcon().pixmap(43, 34))
         header.addWidget(logo)
-        header.addWidget(label("Virtual TPP", "brand"))
-        header.addSpacing(14)
+        self.logo = logo
+        self.brand = label("Virtual TPP", "brand")
+        header.addWidget(self.brand)
         header.addWidget(
             label("UDP", "strong", "Local listening address and port for binary OSC commands.")
         )
@@ -190,6 +197,14 @@ class Window(W.QMainWindow):
         header.addStretch()
         self.rx = label("", "sub")
         header.addWidget(self.rx)
+        self.terminal_btn = button(
+            "Terminal", "Open the OSC terminal to send over UDP", self.open_terminal
+        )
+        self.compact_btn = button(
+            "Array only", "Show the array and UDP controls in a small window", self.toggle_compact
+        )
+        header.addWidget(self.terminal_btn)
+        header.addWidget(self.compact_btn)
         self.settings_btn = button(
             "Settings", "Controller, buffer, model, layout and plots", self.settings
         )
@@ -198,7 +213,12 @@ class Window(W.QMainWindow):
         self.help_btn.setObjectName("help")
         header.addWidget(self.help_btn)
         page.addWidget(separator())
-        bar = W.QWidget()
+        self.problem = label("", "warn")
+        self.problem.setWordWrap(True)
+        self.problem.setContentsMargins(12, 5, 12, 5)
+        self.problem.hide()
+        page.addWidget(self.problem)
+        bar = self.bar = W.QWidget()
         bar.setObjectName("bar")
         row = box(bar, True, gap=7)
         row.setContentsMargins(15, 7, 14, 7)
@@ -217,7 +237,8 @@ class Window(W.QMainWindow):
         row.addWidget(self.send)
         self.save_btn = button("Export", "Save the visible interval or entire buffer", self.export_menu)
         row.addWidget(self.save_btn)
-        page.addWidget(separator())
+        self.bar_line = separator()
+        page.addWidget(self.bar_line)
         self.split = Splitter(Qt.Horizontal)
         page.addWidget(self.split, 1)
         left = W.QWidget()
@@ -233,6 +254,9 @@ class Window(W.QMainWindow):
         self.layout_note = label("", "sub")
         self.layout_note.setWordWrap(True)
         col.addWidget(self.layout_note)
+        self.summary = W.QWidget()
+        col.addWidget(self.summary)
+        col = box(self.summary, gap=6)
         col.addWidget(separator())
         col.addSpacing(3)
         line = box(None, True)
@@ -267,9 +291,10 @@ class Window(W.QMainWindow):
         self.split.splitterMoved.connect(self.fit_map)
         self.tracks = None
         page.addWidget(separator())
-        line = box(None, True, gap=6)
+        self.transport = W.QWidget()
+        page.addWidget(self.transport)
+        line = box(self.transport, True, gap=6)
         line.setContentsMargins(12, 7, 12, 2)
-        page.addLayout(line)
         self.live_btn = button(
             "Live",
             "Follow the simulation clock. Click again to freeze the display. UDP reception is independent.",
@@ -301,6 +326,19 @@ class Window(W.QMainWindow):
         line.addWidget(self.rail, 1)
         for w in (label("Span", "sub"), self.span_edit, self.fit):
             line.addWidget(w)
+        self.mini = W.QWidget()
+        page.addWidget(self.mini)
+        mini = box(self.mini, True, gap=5)
+        mini.setContentsMargins(10, 7, 10, 6)
+        self.small_live = button("Live", self.live_btn.toolTip(), self.live)
+        self.small_live.setCheckable(True)
+        self.small_live.setObjectName("smallLive")
+        mini.addWidget(self.small_live)
+        mini.addWidget(button("Last command", self.recent.toolTip(), self.last_command))
+        mini.addStretch()
+        mini.addWidget(button("Settings", self.settings_btn.toolTip(), self.settings))
+        mini.addWidget(button("Expand", "Restore the plots and command editor", self.toggle_compact))
+        self.mini.hide()
         line = box(None, True)
         line.setContentsMargins(16, 0, 17, 9)
         page.addLayout(line)
@@ -311,14 +349,84 @@ class Window(W.QMainWindow):
         line.addWidget(self.state, 1)
         line.addWidget(self.time)
         line.addSpacing(14)
-        line.addWidget(label("Yon Visell  ·  UCSB", "sub"))
+        self.credit = label("Yon Visell  ·  UCSB", "sub")
+        line.addWidget(self.credit)
+        self.full_only = [
+            self.logo,
+            self.brand,
+            self.bar,
+            self.bar_line,
+            self.summary,
+            self.terminal_btn,
+            self.compact_btn,
+            self.settings_btn,
+            self.help_btn,
+            self.transport,
+            self.credit,
+            self.rx,
+        ]
         self.network_text()
         self.send.setFocus()
 
+    def open_terminal(self):
+        if self.terminal is None or not self.terminal.isVisible():
+            addr = self.engine.address or (
+                "127.0.0.1",
+                int(self.port.text())
+                if self.port.text().isascii()
+                and self.port.text().isdigit()
+                and len(self.port.text()) <= 5
+                else 5054,
+            )
+            self.terminal = Terminal(
+                "127.0.0.1" if addr[0] == "0.0.0.0" else addr[0], addr[1], self.engine.config.unit
+            )
+        self.terminal.show()
+        self.terminal.raise_()
+        self.terminal.activateWindow()
+        self.terminal.entry.setFocus()
+
+    def toggle_compact(self):
+        if not self.compact:
+            self.full_geometry = self.geometry()
+            self.full_sizes = self.split.sizes()
+        self.compact = not self.compact
+        self.setMinimumSize(*((355, 360) if self.compact else (834, 625)))
+        self.map.setFixedHeight(120)
+        for w in self.full_only + [self.wrapper]:
+            w.setVisible(not self.compact)
+        self.mini.setVisible(self.compact)
+        self.centralWidget().layout().activate()
+        if self.compact:
+            self.resize(377, 570)
+        else:
+            self.setGeometry(self.full_geometry)
+            self.split.setSizes(self.full_sizes)
+        self.fit_map()
+        self.refresh()
+
     def network_text(self):
-        self.listen.setText("● Listening" if self.engine.address else "Listen")
-        if self.engine.problem:
-            self.message("UDP offline · " + self.engine.problem, 12)
+        active = self.engine.address is not None
+        color = G.QColor("#159651" if active else "#dc4141")
+        dot = G.QPixmap(32, 32)
+        dot.fill(Qt.transparent)
+        painter = G.QPainter(dot)
+        painter.setRenderHint(G.QPainter.Antialiasing)
+        painter.setPen(G.QPen(color, 3))
+        if active:
+            painter.setBrush(color)
+        painter.drawEllipse(C.QRectF(5, 5, 22, 22))
+        painter.end()
+        self.listen.setIcon(G.QIcon(dot))
+        self.listen.setIconSize(C.QSize(14, 14))
+        self.listen.setText("Listening" if active else "Listen")
+        self.listen.setAccessibleName(
+            "Listening. Stop UDP reception" if active else "Listen. Start UDP reception"
+        )
+        self.problem.setText(self.engine.problem)
+        self.problem.setVisible(bool(self.engine.problem))
+        if self.compact:
+            C.QTimer.singleShot(0, self.fit_map)
 
     def bind(self):
         try:
@@ -336,11 +444,15 @@ class Window(W.QMainWindow):
                 self.host.setText(a[0])
                 self.port.setText(str(a[1]))
             self.network_text()
+            if not a:
+                self.problem.setText(str(exc))
+                self.problem.show()
             self.message(str(exc), 8)
 
     def toggle_network(self):
         if self.engine.address and self.listen.text() != "Apply":
             self.engine.rebind(None, 0)
+            self.until = 0
             self.network_text()
         else:
             self.bind()
@@ -404,6 +516,7 @@ class Window(W.QMainWindow):
             self.split.addWidget(wrapper)
             self.split.setSizes([345, 815])
             self.split.setStretchFactor(1, 1)
+        wrapper.setVisible(not self.compact)
         self.wrapper = wrapper
         self.tracks = plots
         self.fit_map()
@@ -414,7 +527,20 @@ class Window(W.QMainWindow):
             return
         cfg = self.engine.config
         h = int((self.map.parentWidget().width() - 28) * cfg.rows / cfg.cols) + 43
-        self.map.setFixedHeight(max(110, min(h, self.height() - 390)))
+        self.map.setFixedHeight(
+            max(
+                110,
+                min(
+                    h,
+                    self.height()
+                    - (
+                        208 + (self.problem.height() if self.problem.isVisible() else 0)
+                        if self.compact
+                        else 390
+                    ),
+                ),
+            )
+        )
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -476,6 +602,7 @@ class Window(W.QMainWindow):
         self.notice = txt
         self.until = time.perf_counter() + seconds
         self.state.setText(txt)
+        self.state.setToolTip(txt)
 
     def freeze(self):
         if self.hold is None:
@@ -492,6 +619,7 @@ class Window(W.QMainWindow):
             self.freeze()
         else:
             self.demo = False
+            self.until = 0
             self.hold = None
             self.record = None
             self.span = self.live_span
@@ -640,6 +768,8 @@ class Window(W.QMainWindow):
         self.zero = snap.end if self.relative else self.origin
         axis_left = min(self.left, snap.end - self.span) if self.relative else self.left
         key = (self.left, right, id(self.tracks), self.span, self.zero, self.following)
+        if self.key is None:
+            self.quiet = False
         changed = self.key != key
         self.key = key
         if changed:
@@ -648,8 +778,36 @@ class Window(W.QMainWindow):
         if rows is None:
             return
         values = at(rows, self.cursor)[1:].reshape(9, 7)
-        self.update_map(rows, values, changed)
-        for track in self.tracks.tracks:
+        # Never repaint an unchanged snapshot. Once every visible sample has
+        # cooled, only the time transform and network status need updating.
+        repaint = changed or self.cursor != self.drawn_at
+        if (
+            repaint
+            and self.following
+            and self.quiet
+            and rows.shape[0] > 1
+            and self.data[-1, 0] - self.data[0, 0] >= self.span - 1e-6
+        ):
+            if (
+                not self.data[-1, 7::7].any()
+                and abs(self.data[0, 3::7] - 25).max() < 1e-5
+                and abs(self.data[0, 6::7]).max() < 1e-5
+                and self.drawn_at is not None
+            ):
+                repaint = False
+                for track in self.tracks.tracks:
+                    track.start = self.zero
+        if repaint:
+            self.update_map(rows, values, changed)
+            self.quiet = (
+                self.following
+                and rows[-1, 0] - rows[0, 0] >= self.span - 1e-6
+                and not self.peaks[:, 0].any()
+                and self.peaks[:, 2].max() < 25.00001
+                and self.peaks[:, 5].max() < 1e-5
+            )
+            self.drawn_at = self.cursor
+        for track in () if self.compact or not repaint else self.tracks.tracks:
             track.draw(
                 rows,
                 self.chosen,
@@ -671,6 +829,13 @@ class Window(W.QMainWindow):
         )
         self.play.setText("Ⅱ" if self.playing else "▶")
         self.live_btn.setChecked(self.hold is None and not self.record)
+        self.small_live.setChecked(self.live_btn.isChecked())
+        paused = bool(self.hold) and not self.demo
+        self.live_btn.setText("Resume live" if paused else "Live")
+        self.small_live.setText("Resume" if paused else "Live")
+        if e.busy != self.busy_seen:
+            self.busy_seen = e.busy
+            self.message("Drive ignored while the previous command was playing.", 3)
         if not self.span_edit.hasFocus():
             self.span_edit.setText(self.span_text())
         self.time.setText("" if self.following else time_label(self.cursor - self.zero))
@@ -747,6 +912,23 @@ class Window(W.QMainWindow):
                 info += " at " + time_label(drive["end_us"] - self.zero)
             if drive["requested"] > 1:
                 info += f"   ·   {drive['completed']} of {drive['requested']} repetitions completed"
+        if self.demo and e.address:
+            info = "Example   ·   Waiting for a drive command" + (
+                "" if self.compact else f"   ·   {readout(cfg.limit)} °C limit"
+            )
+        elif self.compact:
+            info = f"{status}   ·   {e.received} received   ·   {readout(cfg.limit)} °C limit"
+        if (
+            self.hold
+            and not self.demo
+            and e.last_command
+            and e.last_command["start_us"] > self.hold.end
+        ):
+            info = (
+                "New input · Click Resume"
+                if self.compact
+                else "Snapshot   ·   New input received. Click Resume live or Last command."
+            )
         if not e.address:
             info = "UDP offline   ·   " + info
         if e.history.truncated:
@@ -826,6 +1008,8 @@ class Window(W.QMainWindow):
             e.ignore()
             return
         self.timer.stop()
+        if self.terminal:
+            self.terminal.close()
         self.engine.close()
         super().closeEvent(e)
 

@@ -81,7 +81,43 @@ for pkg in ("numpy", "pyqtgraph", "pillow", "pyinstaller", "pybind11", "colorama
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dist.locate_file(item), dest)
 shutil.move(str(folder), stage / folder.name)
+# A separate lightweight Qt process accepts commands without loading the
+# simulation, binding a receiver, or importing NumPy and PyQtGraph.
+terminal_name = "TPP Terminal"
+terminal_args = [
+    sys.executable,
+    "-m",
+    "PyInstaller",
+    "--noconfirm",
+    "--windowed",
+    "--name",
+    terminal_name,
+    "--icon",
+    str(icon),
+    "--exclude-module",
+    "numpy",
+    "--exclude-module",
+    "pyqtgraph",
+    "--exclude-module",
+    "tkinter",
+    "--exclude-module",
+    "PIL",
+]
 if darwin:
+    terminal_args += ["--osx-bundle-identifier", "edu.ucsb.tppterminal"]
+subprocess.run(terminal_args + ["launch_terminal.py"], check=True)
+terminal_folder = out / (terminal_name + ".app" if darwin else terminal_name)
+terminal_exe = (
+    terminal_folder / "Contents/MacOS" / terminal_name
+    if darwin
+    else terminal_folder / (terminal_name + ".exe" if win else terminal_name)
+)
+subprocess.run([str(terminal_exe), "--smoke-test"], env=env, check=True, timeout=60)
+shutil.move(str(terminal_folder), stage / terminal_folder.name)
+if darwin:
+    subprocess.run(
+        ["codesign", "--verify", "--deep", "--strict", str(stage / terminal_folder.name)], check=True
+    )
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(stage / folder.name)], check=True)
     subprocess.run(
         ["ditto", "-c", "-k", "--keepParent", str(stage), str(out / (base + ".zip"))], check=True
